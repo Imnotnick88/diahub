@@ -65,9 +65,46 @@
   .rating-big .num{ font-size:26px; font-weight:600; line-height:1; }
   .rating-big .stars{ font-size:16px; }
 
+  /* Week or month, chosen above the calendar. */
+  .view-switch{ display:inline-flex; border:1px solid var(--line-strong); border-radius:999px; padding:3px; }
+  .view-switch a{
+    font-size:12px; padding:6px 14px; border-radius:999px; color:var(--white-dim); text-decoration:none;
+  }
+  .view-switch a.is-on{ background:var(--white); color:var(--black); font-weight:600; }
+  .day.is-picked{ box-shadow:inset 0 0 0 2px var(--white); }
+
+  /* The month view: a count of open times per day. */
+  .month{
+    display:grid; grid-template-columns:repeat(7, 1fr); gap:1px;
+    background:var(--line); border:1px solid var(--line);
+    border-radius:var(--radius-m); overflow:hidden;
+  }
+  .month .dow{
+    background:var(--black-soft); padding:10px 4px; text-align:center;
+    font-family:var(--font-mono); font-size:10.5px; color:var(--white-faint);
+  }
+  .mday{
+    background:var(--black); min-height:86px; padding:8px; display:flex; flex-direction:column; gap:6px;
+    color:inherit; text-decoration:none;
+  }
+  a.mday:hover{ background:var(--black-soft); }
+  .mday .n{ font-size:13.5px; font-weight:600; }
+  .mday.is-other .n{ color:var(--white-faint); font-weight:400; }
+  .mday.is-today{ background:var(--black-elev); }
+  .mday.is-today .n{ text-decoration:underline; text-underline-offset:3px; }
+  .mday.is-off{ opacity:.45; }
+  .mday .open{
+    align-self:flex-start; font-family:var(--font-mono); font-size:10.5px;
+    padding:3px 7px; border-radius:999px; background:var(--white); color:var(--black);
+  }
+  .mday .booked{ font-family:var(--font-mono); font-size:10px; color:var(--white-faint); }
+
   @media(max-width:760px){
     .week{ grid-template-columns:repeat(2, 1fr); }
     .day-slots{ min-height:0; }
+    .mday{ min-height:58px; padding:6px 4px; align-items:center; }
+    .mday .open{ font-size:0; width:8px; height:8px; padding:0; align-self:center; }
+    .mday .booked{ display:none; }
   }
 </style>
 @endpush
@@ -125,20 +162,39 @@
   </div>
 </div>
 
-<div class="card">
+<div class="card" id="booking">
   <div class="flex justify-between items-center mb-24" style="flex-wrap:wrap; gap:14px;">
     <div>
       <div class="eyebrow">Booking</div>
       <h2 class="display-3 mt-12" style="font-size:19px;">
         {{ $profile->display_name }} &mdash;
-        {{ $monday->isSameWeek(now()) ? 'this week' : $monday->format('\w\e\e\k \o\f j M') }}
+        @if ($view === 'month')
+          {{ $month->format('F Y') }}
+        @else
+          {{ $monday->isSameWeek(now()) ? 'this week' : $monday->format('\w\e\e\k \o\f j M') }}
+        @endif
       </h2>
     </div>
 
-    <div class="flex gap-10 items-center">
-      @if ($previousWeek)
-        <a href="{{ route('tutors.show', ['profile' => $profile, 'week' => $previousWeek]) }}"
-           class="btn btn-ghost btn-sm" aria-label="Previous week">
+    <div class="flex gap-10 items-center" style="flex-wrap:wrap;">
+      {{-- Week or a whole month at a glance. --}}
+      <nav class="view-switch" aria-label="Calendar view">
+        @php($weekTarget = $view === 'month' && ! $month->isSameMonth(now()) ? $month->copy()->startOfWeek() : $monday)
+        <a href="{{ route('tutors.show', ['profile' => $profile, 'week' => $weekTarget->toDateString()]) }}#booking"
+           class="{{ $view === 'week' ? 'is-on' : '' }}" @if ($view === 'week') aria-current="page" @endif>Week</a>
+        <a href="{{ route('tutors.show', ['profile' => $profile, 'view' => 'month', 'month' => $monday->format('Y-m')]) }}#booking"
+           class="{{ $view === 'month' ? 'is-on' : '' }}" @if ($view === 'month') aria-current="page" @endif>Month</a>
+      </nav>
+
+      {{-- Worked out in one line each, as a block would clash with the one-line ones. --}}
+      @php($isMonth = $view === 'month')
+      @php($back = $isMonth ? ($previousMonth ? route('tutors.show', ['profile' => $profile, 'view' => 'month', 'month' => $previousMonth]).'#booking' : null) : ($previousWeek ? route('tutors.show', ['profile' => $profile, 'week' => $previousWeek]).'#booking' : null))
+      @php($forward = $isMonth ? ($nextMonth ? route('tutors.show', ['profile' => $profile, 'view' => 'month', 'month' => $nextMonth]).'#booking' : null) : ($nextWeek ? route('tutors.show', ['profile' => $profile, 'week' => $nextWeek]).'#booking' : null))
+      @php($span = $isMonth ? $month->format('F Y') : $monday->format('j').' – '.$monday->copy()->addDays(6)->format('j M Y'))
+      @php($unit = $isMonth ? 'month' : 'week')
+
+      @if ($back)
+        <a href="{{ $back }}" class="btn btn-ghost btn-sm" aria-label="Previous {{ $unit }}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
         </a>
       @else
@@ -147,13 +203,10 @@
         </span>
       @endif
 
-      <span class="mono text-dim" style="font-size:12.5px;">
-        {{ $monday->format('j') }} &ndash; {{ $monday->copy()->addDays(6)->format('j M Y') }}
-      </span>
+      <span class="mono text-dim" style="font-size:12.5px;">{{ $span }}</span>
 
-      @if ($nextWeek)
-        <a href="{{ route('tutors.show', ['profile' => $profile, 'week' => $nextWeek]) }}"
-           class="btn btn-ghost btn-sm" aria-label="Next week">
+      @if ($forward)
+        <a href="{{ $forward }}" class="btn btn-ghost btn-sm" aria-label="Next {{ $unit }}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
         </a>
       @else
@@ -164,6 +217,49 @@
     </div>
   </div>
 
+  @if ($view === 'month')
+
+    {{-- The whole month: each day shows how many times are open. --}}
+    <div class="month">
+      @foreach (['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as $dow)
+        <div class="dow">{{ $dow }}</div>
+      @endforeach
+
+      @foreach ($monthDays as $cell)
+        @php($classes = trim(($cell['inMonth'] ? '' : 'is-other').' '.($cell['date']->isToday() ? 'is-today' : '').' '.($cell['reachable'] ? '' : 'is-off')))
+        @php($label = $cell['date']->format('l j F').': '.($cell['open'] > 0 ? $cell['open'].' open '.Str::plural('time', $cell['open']) : 'no open times'))
+
+        @if ($cell['reachable'])
+          <a href="{{ route('tutors.show', ['profile' => $profile, 'week' => $cell['date']->toDateString(), 'day' => $cell['date']->toDateString()]) }}#booking"
+             class="mday {{ $classes }}" aria-label="{{ $label }}">
+        @else
+          <div class="mday {{ $classes }}" aria-label="{{ $label }}">
+        @endif
+            <span class="n">{{ $cell['date']->format('j') }}</span>
+            @if ($cell['open'] > 0)
+              <span class="open">{{ $cell['open'] }} open</span>
+            @endif
+            @if ($cell['booked'] > 0)
+              <span class="booked">{{ $cell['booked'] }} booked</span>
+            @endif
+        @if ($cell['reachable'])
+          </a>
+        @else
+          </div>
+        @endif
+      @endforeach
+    </div>
+
+    <p class="text-faint mt-16" style="font-size:12px;">
+      @if ($openCount === 0)
+        {{ $profile->display_name }} has no open slots at the moment. New slots appear here as they are added.
+      @else
+        Click a day to see its times and book.
+      @endif
+    </p>
+
+  @else
+
   @php($viewer = auth()->user())
   @php($isOwnListing = $profile->isOwnedBy($viewer))
 
@@ -172,7 +268,7 @@
 
     <div class="week">
       @foreach ($days as $day)
-        <div class="day {{ $day['date']->isToday() ? 'is-today' : '' }}">
+        <div class="day {{ $day['date']->isToday() ? 'is-today' : '' }} {{ $pickedDay && $day['date']->isSameDay($pickedDay) ? 'is-picked' : '' }}">
           <div class="day-head">
             <div class="dow">{{ strtoupper($day['date']->format('D')) }}</div>
             <div class="num">{{ $day['date']->format('j') }}</div>
@@ -213,7 +309,7 @@
     @if ($openCount === 0)
       <p class="text-faint mt-16" style="font-size:12px;">
         {{ $profile->display_name }} has no open slots at the moment. The arrows
-        above move through the weeks, and new slots appear here as they are added.
+        above move through the weeks, or switch to Month to see several weeks at once.
       </p>
     @endif
 
@@ -271,6 +367,8 @@
       </p>
     @endauth
   </form>
+
+  @endif
 </div>
 
 {{-- Ratings left by students after their lessons. --}}

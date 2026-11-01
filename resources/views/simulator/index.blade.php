@@ -67,6 +67,26 @@
   .preset:hover .p{ text-decoration:underline; text-underline-offset:3px; }
   .preset.active .p{ color:var(--success); }
 
+  /* Full-screen mode: the animation fills the screen, with the pattern box above it. */
+  .sim-player.is-full{
+    position:fixed; inset:0; z-index:1000; margin:0; border-radius:0;
+    background:var(--black); padding:16px 20px;
+    display:flex; flex-direction:column; gap:12px; overflow:auto;
+  }
+  .sim-player.is-full .sim-stage{ flex:1; min-height:240px; }
+  .sim-player.is-full .sim-stage canvas{ height:100%; }
+  .sim-player.is-full .sim-controls{ margin-top:0; padding-top:12px; }
+  .sim-player.is-full .sim-hint{ display:none; }
+  .fs-bar{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .fs-bar .pattern-form{ flex:1 1 320px; }
+  .fs-bar .pattern-form input{ padding:10px 16px; min-width:160px; }
+  .fs-bar select{
+    padding:9px 12px; font-size:12.5px; border-radius:999px; max-width:220px;
+    border:1px solid var(--line); background:var(--black-soft); color:var(--white);
+  }
+  .fs-status{ font-family:var(--font-mono); font-size:11.5px; color:var(--white-dim); flex-basis:100%; }
+  .fs-status.is-bad{ color:var(--danger); }
+
   .beat-table{ width:100%; font-family:var(--font-mono); font-size:12px; }
   .beat-table th{ font-size:10px; color:var(--white-faint); text-transform:uppercase;
                   letter-spacing:.06em; text-align:left; padding-bottom:8px; }
@@ -138,6 +158,24 @@
       <div class="mb-16"><span class="badge">{{ $summary }}</span></div>
     @endif
 
+    <div class="sim-player" id="sim-player">
+
+    {{-- Only shown in full-screen mode, so a new pattern can be typed there. --}}
+    <div class="fs-bar" id="fs-bar" hidden>
+      <form class="pattern-form" id="fs-form" autocomplete="off">
+        <input type="text" id="fs-pattern" maxlength="40" value="{{ $input }}" spellcheck="false"
+               placeholder="441" aria-label="Siteswap pattern">
+        <button type="submit" class="btn btn-primary btn-sm">Run pattern</button>
+      </form>
+      <select id="fs-presets" aria-label="Patterns to try">
+        <option value="">Patterns to try&hellip;</option>
+        @foreach ($presets as $preset)
+          <option value="{{ $preset['pattern'] }}">{{ $preset['pattern'] }} &middot; {{ $preset['name'] }}</option>
+        @endforeach
+      </select>
+      <span class="fs-status" id="fs-status" role="status" aria-live="polite">{{ $summary }}</span>
+    </div>
+
     <div class="sim-stage">
       <canvas id="sim-canvas" role="img"
               aria-label="Animation of the siteswap pattern {{ $input }}"></canvas>
@@ -151,6 +189,11 @@
           <span id="sim-play-label">Pause</span>
         </button>
         <button type="button" class="btn btn-ghost btn-sm" id="sim-restart" @disabled($problem !== null)>Restart</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="sim-full" aria-pressed="false"
+                title="Fill the screen with the animation (Esc to leave)" @disabled($problem !== null)>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          <span id="sim-full-label">Full screen</span>
+        </button>
       </div>
 
       <div class="group">
@@ -187,7 +230,7 @@
 
       <div class="group">
         <label for="sim-zoom">Zoom</label>
-        <input type="range" id="sim-zoom" min="10" max="200" step="1" value="100"
+        <input type="range" id="sim-zoom" min="25" max="500" step="1" value="100"
                @disabled($problem !== null)>
         <span class="sim-speed" id="sim-zoom-label">100%</span>
         <button type="button" class="btn btn-ghost btn-sm" id="sim-fit"
@@ -198,8 +241,11 @@
       <span class="text-faint mono sim-hint" style="font-size:10.5px;">
         space to play or pause &middot; arrows for speed &middot;
         + and &minus; to zoom &middot; F to fit &middot; M for mode &middot; R to restart
+        &middot; double-click the animation for full screen
       </span>
     </div>
+
+    </div>{{-- .sim-player --}}
   </div>
 
   <div class="flex-col gap-20 sim-side" style="grid-column:span 4;">
@@ -316,8 +362,14 @@
   var REFERENCE_THROW = 3;
 
   // How far the zoom control may travel.
-  var ZOOM_MIN = 10;
-  var ZOOM_MAX = 200;
+  var ZOOM_MIN = 25;
+  var ZOOM_MAX = 500;
+
+  // The zoom the simulator opens at.
+  var DEFAULT_ZOOM = 100;
+
+  // 100% on the control draws the scene at 35% of its full size, which fits the canvas.
+  var ZOOM_SCALE = 0.35;
 
   /** How far a throw of this number rises above the stick tips. */
   function riseFor(height) {
@@ -336,7 +388,7 @@
 
   var playing = true;
   var speed = 1;
-  var zoom = 1;
+  var zoom = DEFAULT_ZOOM / 100 * ZOOM_SCALE;
   var mode = DEFAULT_MODE;
   var shellColour = DEFAULT_COLOUR;
   var throwScale = 1;
@@ -406,7 +458,7 @@
   // Where things are
 
   // Which diabolo is which
-  var lanes = (function () {
+  function buildLanes() {
     var period = pattern.period;
     var warm = period * 12;           // long enough for the assignment to settle
     var window = period * 12;
@@ -452,7 +504,9 @@
     }
 
     return { warm: warm, repeat: repeat, table: table, count: count };
-  })();
+  }
+
+  var lanes = buildLanes();
 
   function laneOf(beatIndex) {
     var offset = beatIndex - lanes.warm;
@@ -843,7 +897,7 @@
   /** The zoom at which the tallest throw in this pattern just fits. */
   function fittingZoom() {
     // Divide by the throw setting so Fit always gives the same view.
-    var wanted = Math.pow(REFERENCE_THROW / pattern.maxHeight, 2) / throwScale * 100;
+    var wanted = Math.pow(REFERENCE_THROW / pattern.maxHeight, 2) / throwScale * 100 / ZOOM_SCALE;
 
     return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(wanted)));
   }
@@ -905,7 +959,7 @@
   function setZoom(percent) {
     var clamped = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(percent)));
 
-    zoom = clamped / 100;
+    zoom = clamped / 100 * ZOOM_SCALE;
     zoomInput.value = clamped;
     zoomLabel.textContent = clamped + '%';
     carriedZoom.value = clamped;
@@ -937,7 +991,7 @@
 
   document.addEventListener('keydown', function (event) {
     var tag = (event.target.tagName || '').toLowerCase();
-    if (tag === 'input' || tag === 'textarea') { return; }
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') { return; }
 
     if (event.code === 'Space') { event.preventDefault(); setPlaying(!playing); }
     else if (event.key === 'ArrowRight') { setSpeed(Number(speedInput.value) + 5); }
@@ -951,6 +1005,146 @@
 
   window.addEventListener('resize', function () { measure(); draw(); });
 
+  // Full-screen mode
+
+  var player = document.getElementById('sim-player');
+  var fullButton = document.getElementById('sim-full');
+  var fullLabel = document.getElementById('sim-full-label');
+  var fsBar = document.getElementById('fs-bar');
+  var fsForm = document.getElementById('fs-form');
+  var fsInput = document.getElementById('fs-pattern');
+  var fsPresets = document.getElementById('fs-presets');
+  var fsStatus = document.getElementById('fs-status');
+  var PATTERN_URL = @json(route('simulator.index'));
+
+  // Set when a pattern is changed in full screen, so the page catches up on leaving.
+  var patternChanged = false;
+
+  function nativeFullElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function isFull() {
+    return player.classList.contains('is-full');
+  }
+
+  function showFull(on) {
+    player.classList.toggle('is-full', on);
+    fsBar.hidden = !on;
+    fullLabel.textContent = on ? 'Exit full screen' : 'Full screen';
+    fullButton.setAttribute('aria-pressed', on ? 'true' : 'false');
+    document.body.style.overflow = on ? 'hidden' : '';
+
+    measure();
+    draw();
+
+    if (on) {
+      fsInput.focus();
+      fsInput.select();
+    } else if (patternChanged) {
+      // The address already holds the new pattern, so the rest of the page follows it.
+      window.location.reload();
+    }
+  }
+
+  function enterFull() {
+    var request = player.requestFullscreen || player.webkitRequestFullscreen;
+
+    // Phones without the Fullscreen API get the same layout, filling the window.
+    if (!request) { showFull(true); return; }
+
+    var result = request.call(player);
+    if (result && result.catch) { result.catch(function () { showFull(true); }); }
+  }
+
+  function leaveFull() {
+    if (nativeFullElement()) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else {
+      showFull(false);
+    }
+  }
+
+  function onFullChange() {
+    var on = nativeFullElement() === player;
+    if (on !== isFull()) { showFull(on); }
+  }
+
+  document.addEventListener('fullscreenchange', onFullChange);
+  document.addEventListener('webkitfullscreenchange', onFullChange);
+  fullButton.addEventListener('click', function () { isFull() ? leaveFull() : enterFull(); });
+  canvas.addEventListener('dblclick', function () { isFull() ? leaveFull() : enterFull(); });
+
+  // Esc leaves the window-filling version too.
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && isFull() && !nativeFullElement()) { showFull(false); }
+  });
+
+  function setStatus(message, bad) {
+    fsStatus.textContent = message;
+    fsStatus.classList.toggle('is-bad', !!bad);
+    fsForm.classList.toggle('has-error', !!bad);
+  }
+
+  /** Ask the server to read a pattern, then swap it in without leaving full screen. */
+  function loadPattern(text) {
+    text = String(text || '').trim();
+    if (!text) { setStatus('Type a pattern first, for example 441.', true); return; }
+
+    setStatus('Reading ' + text + '…', false);
+
+    fetch(PATTERN_URL + '?pattern=' + encodeURIComponent(text), {
+      headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      credentials: 'same-origin'
+    })
+      .then(function (response) {
+        if (!response.ok) { throw new Error('HTTP ' + response.status); }
+        return response.json();
+      })
+      .then(function (data) {
+        // Unreadable text: keep the current animation and say why.
+        if (data.problem || !data.pattern) {
+          setStatus(data.problem || 'That pattern cannot be read.', true);
+          return;
+        }
+
+        pattern = data.pattern;
+        lanes = buildLanes();
+        beat = 0;
+        last = null;
+        patternChanged = true;
+
+        fsInput.value = data.input;
+        document.getElementById('pattern').value = data.input;
+        remember('pattern', data.input);
+
+        measure();
+        draw();
+        setPlaying(true);
+
+        if (data.faults && data.faults.length) {
+          setStatus('Not a valid pattern, shown running so you can see it fail. ' + data.faults[0], true);
+        } else {
+          setStatus(data.summary || data.input, false);
+        }
+      })
+      .catch(function () {
+        setStatus('The pattern could not be loaded. Check the server is running and try again.', true);
+      });
+  }
+
+  fsForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    loadPattern(fsInput.value);
+  });
+
+  fsPresets.addEventListener('change', function () {
+    if (!fsPresets.value) { return; }
+    fsInput.value = fsPresets.value;
+    loadPattern(fsPresets.value);
+    fsPresets.value = '';
+  });
+
   // A zoom in the address wins, so a reload or a shared link comes back to the same view.
   var address = new URL(window.location.href);
   var asked = Number(address.searchParams.get('zoom'));
@@ -960,7 +1154,7 @@
 
   var askedThrow = Number(address.searchParams.get('throw'));
   setThrow(isFinite(askedThrow) && askedThrow > 0 ? askedThrow : 100);
-  setZoom(isFinite(asked) && asked > 0 ? asked : 100);
+  setZoom(isFinite(asked) && asked > 0 ? asked : DEFAULT_ZOOM);
   setSpeed(100);
   setPlaying(true);
   window.requestAnimationFrame(frame);

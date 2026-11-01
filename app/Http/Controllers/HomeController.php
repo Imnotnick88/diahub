@@ -270,13 +270,13 @@ class HomeController extends Controller
                     'label' => 'Tutor applications',
                     'value' => $pendingApplications,
                     'caption' => $pendingApplications === 1 ? 'awaiting review' : 'awaiting review',
-                    'href' => route('admin.panel'),
+                    'href' => route('admin.panel', ['tab' => 'applications']),
                 ],
                 [
                     'label' => 'Change requests',
                     'value' => $pendingRequests,
                     'caption' => 'awaiting review',
-                    'href' => route('admin.panel'),
+                    'href' => route('admin.panel', ['tab' => 'tutorials']),
                 ],
                 [
                     'label' => 'Tutorials in library',

@@ -22,74 +22,120 @@ class AdminPanelController extends Controller
     {
     }
 
-    /** The review queue, plus recently reviewed requests for reference. */
-    public function index(): View
+    /** The tabs of the panel, each holding one review queue. */
+    public const TABS = ['overview', 'applications', 'profiles', 'records', 'tutorials'];
+
+    /** How many submissions are shown per page in a queue. */
+    public const PER_PAGE = 10;
+
+    /** The panel: an overview, plus one tab per review queue. */
+    public function index(Request $request): View|RedirectResponse
     {
-        $pending = TutorialChangeRequest::query()
-            ->with(['tutorial', 'requester'])
-            ->pending()
-            ->oldest()
-            ->get();
+        $tab = in_array($request->query('tab'), self::TABS, true) ? $request->query('tab') : 'overview';
 
-        $reviewed = TutorialChangeRequest::query()
-            ->with(['tutorial', 'requester', 'reviewer'])
-            ->reviewed()
-            ->latest('reviewed_at')
-            ->take(20)
-            ->get();
+        // The counts are shown on every tab, so they are always worked out.
+        $counts = [
+            'applications' => TutorApplication::query()->pending()->count(),
+            'profiles' => DiaboloProfile::query()->pending()->count(),
+            'records' => Record::query()->pending()->count(),
+            'tutorials' => TutorialChangeRequest::query()->pending()->count(),
+        ];
 
-        $pendingApplications = TutorApplication::query()
-            ->with('applicant')
-            ->pending()
-            ->oldest()
-            ->get();
-
-        $reviewedApplications = TutorApplication::query()
-            ->with(['applicant', 'reviewer'])
-            ->reviewed()
-            ->latest('reviewed_at')
-            ->take(10)
-            ->get();
-
-        $pendingProfiles = DiaboloProfile::query()
-            ->with('owner')
-            ->pending()
-            ->oldest()
-            ->get();
-
-        $reviewedProfiles = DiaboloProfile::query()
-            ->with(['owner', 'reviewer'])
-            ->reviewed()
-            ->latest('reviewed_at')
-            ->take(10)
-            ->get();
-
-        $pendingRecords = Record::query()
-            ->with('user')
-            ->pending()
-            ->oldest()
-            ->get();
-
-        $reviewedRecords = Record::query()
-            ->with(['user', 'reviewer'])
-            ->whereNotNull('reviewed_at')
-            ->latest('reviewed_at')
-            ->take(10)
-            ->get();
-
-        return view('admin.panel', [
-            'pending' => $pending,
-            'reviewed' => $reviewed,
-            'pendingApplications' => $pendingApplications,
-            'reviewedApplications' => $reviewedApplications,
-            'pendingProfiles' => $pendingProfiles,
-            'reviewedProfiles' => $reviewedProfiles,
-            'pendingRecords' => $pendingRecords,
-            'reviewedRecords' => $reviewedRecords,
+        $data = [
+            'tab' => $tab,
+            'counts' => $counts,
             'tutorialCount' => Tutorial::count(),
             'userCount' => User::count(),
             'reviewCount' => app(\App\Support\SuspicionScanner::class)->scan()->count(),
-        ]);
+        ];
+
+        // Only the open tab's queue is loaded, a page at a time.
+        $queue = null;
+
+        if ($tab === 'applications') {
+            $queue = $data['pendingApplications'] = TutorApplication::query()
+                ->with('applicant')
+                ->pending()
+                ->oldest()
+                ->paginate(self::PER_PAGE)
+                ->withQueryString();
+
+            $data['reviewedApplications'] = TutorApplication::query()
+                ->with(['applicant', 'reviewer'])
+                ->reviewed()
+                ->latest('reviewed_at')
+                ->take(10)
+                ->get();
+        } elseif ($tab === 'profiles') {
+            $queue = $data['pendingProfiles'] = DiaboloProfile::query()
+                ->with('owner')
+                ->pending()
+                ->oldest()
+                ->paginate(self::PER_PAGE)
+                ->withQueryString();
+
+            $data['reviewedProfiles'] = DiaboloProfile::query()
+                ->with(['owner', 'reviewer'])
+                ->reviewed()
+                ->latest('reviewed_at')
+                ->take(10)
+                ->get();
+        } elseif ($tab === 'records') {
+            $queue = $data['pendingRecords'] = Record::query()
+                ->with('user')
+                ->pending()
+                ->oldest()
+                ->paginate(self::PER_PAGE)
+                ->withQueryString();
+
+            $data['reviewedRecords'] = Record::query()
+                ->with(['user', 'reviewer'])
+                ->whereNotNull('reviewed_at')
+                ->latest('reviewed_at')
+                ->take(10)
+                ->get();
+        } elseif ($tab === 'tutorials') {
+            $queue = $data['pending'] = TutorialChangeRequest::query()
+                ->with(['tutorial', 'requester'])
+                ->pending()
+                ->oldest()
+                ->paginate(self::PER_PAGE)
+                ->withQueryString();
+
+            $data['reviewed'] = TutorialChangeRequest::query()
+                ->with(['tutorial', 'requester', 'reviewer'])
+                ->reviewed()
+                ->latest('reviewed_at')
+                ->take(20)
+                ->get();
+        } else {
+            // The overview shows how long the oldest item in each queue has waited.
+            $data['oldest'] = [
+                'applications' => TutorApplication::query()->pending()->min('created_at'),
+                'profiles' => DiaboloProfile::query()->pending()->min('created_at'),
+                'records' => Record::query()->pending()->min('created_at'),
+                'tutorials' => TutorialChangeRequest::query()->pending()->min('created_at'),
+            ];
+        }
+
+        // Approving the last item on a later page would leave that page empty.
+        if ($queue !== null && $queue->isEmpty() && $queue->currentPage() > 1) {
+            return redirect()->route('admin.panel', ['tab' => $tab, 'page' => max(1, $queue->lastPage())]);
+        }
+
+        return view('admin.panel', $data);
+    }
+
+    /** Back to the queue the decision was made from, on the same page. */
+    private function backTo(string $tab): string
+    {
+        $previous = url()->previous();
+
+        if (str_starts_with($previous, route('admin.panel')) && str_contains($previous, 'tab='.$tab)) {
+            return $previous;
+        }
+
+        return route('admin.panel', ['tab' => $tab]);
     }
 
     // Leaderboard records (Table 3.4)
@@ -111,7 +157,7 @@ class AdminPanelController extends Controller
         ]);
 
         return redirect()
-            ->route('admin.panel')
+            ->to($this->backTo('records'))
             ->with('status', $record->catches_label.' of '.$record->trick.' is now on the leaderboard.');
     }
 
@@ -134,7 +180,7 @@ class AdminPanelController extends Controller
         ]);
 
         return redirect()
-            ->route('admin.panel')
+            ->to($this->backTo('records'))
             ->with('status', 'That record has not been accepted, and the reason has been recorded.');
     }
 
@@ -157,7 +203,7 @@ class AdminPanelController extends Controller
         ]);
 
         return redirect()
-            ->route('admin.panel')
+            ->to($this->backTo('profiles'))
             ->with('status', $profile->display_name.' is now listed in the Diabololist directory.');
     }
 
@@ -180,7 +226,7 @@ class AdminPanelController extends Controller
         ]);
 
         return redirect()
-            ->route('admin.panel')
+            ->to($this->backTo('profiles'))
             ->with('status', 'Profile declined.');
     }
 
@@ -212,7 +258,7 @@ class AdminPanelController extends Controller
         });
 
         return redirect()
-            ->route('admin.panel')
+            ->to($this->backTo('applications'))
             ->with('status', ($application->applicant?->name ?? 'The applicant').' is now a tutor.');
     }
 
@@ -235,7 +281,7 @@ class AdminPanelController extends Controller
         ]);
 
         return redirect()
-            ->route('admin.panel')
+            ->to($this->backTo('applications'))
             ->with('status', 'Application declined.');
     }
 
@@ -261,7 +307,7 @@ class AdminPanelController extends Controller
         });
 
         return redirect()
-            ->route('admin.panel')
+            ->to($this->backTo('tutorials'))
             ->with('status', 'Approved: '.$changeRequest->action_label.' "'.$changeRequest->subject_title.'".');
     }
 
@@ -284,7 +330,7 @@ class AdminPanelController extends Controller
         ]);
 
         return redirect()
-            ->route('admin.panel')
+            ->to($this->backTo('tutorials'))
             ->with('status', 'Rejected: '.$changeRequest->action_label.' "'.$changeRequest->subject_title.'".');
     }
 

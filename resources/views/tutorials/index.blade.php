@@ -8,7 +8,6 @@
   // How many entries each section shows before the "Show all" control.
   $cardLimit = 6;
   $contributionLimit = 5;
-  $manageLimit = 8;
 @endphp
 
 @push('styles')
@@ -20,6 +19,29 @@
   .show-more-bar{ display:flex; justify-content:center; margin:0 0 40px; }
   .show-more-row{ text-align:center; padding-top:18px; }
   [data-expand] svg{ transition:transform .18s ease; }
+
+  /* All tutorials: sort and filter. */
+  .browse-filters{ display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; }
+  .browse-filters label{ display:flex; flex-direction:column; gap:5px; }
+  .browse-filters label span{
+    font-family:var(--font-mono); font-size:10.5px; letter-spacing:.06em;
+    text-transform:uppercase; color:var(--white-faint);
+  }
+  .browse-filters select{
+    padding:9px 13px; font-size:13px; border-radius:var(--radius-s);
+    border:1px solid var(--line); background:var(--black-soft); color:var(--white);
+    min-width:150px;
+  }
+  .browse-count{ font-size:11px; margin-left:auto; padding-bottom:10px; }
+  .table-scroll{ overflow-x:auto; }
+  .browse-title{ display:flex; align-items:center; gap:12px; font-weight:500; }
+  .browse-title img{ width:64px; height:36px; object-fit:cover; border-radius:4px; flex-shrink:0; background:var(--black-soft); }
+  .browse-title span{ text-decoration:underline; text-underline-offset:3px; }
+  @media(max-width:600px){
+    .browse-filters label{ flex:1 1 140px; }
+    .browse-filters select{ min-width:0; width:100%; }
+    .browse-count{ margin-left:0; width:100%; padding:0; }
+  }
 </style>
 @endpush
 
@@ -182,66 +204,143 @@
   @endif
 </div>
 
-{{-- Manage tutorials — administrators only (FR06, NFR05). --}}
-@if (auth()->user()?->displaysAs('admin'))
-<div class="card mt-32">
-  <div class="mb-8">
-    <div class="eyebrow">Admin</div>
-    <h3 class="display-3 mt-12">Manage tutorials</h3>
-    <p class="text-faint mt-8" style="font-size:12.5px; max-width:560px;">
-      Add, edit or remove any entry in the library. This panel moves behind the
-      administrator role once the User Management module is built.
-      @if ($allTutorials->count() > $manageLimit)
-        Showing the {{ $manageLimit }} most recent of {{ $allTutorials->count() }}.
-      @endif
-    </p>
+{{-- Every tutorial in one list, sorted and filtered in the browser.
+     Administrators also get Edit and Delete here (FR06, NFR05). --}}
+@php
+  $isAdmin = auth()->user()?->displaysAs('admin');
+
+  // "1:02:03" or "12:05" as seconds, so the list can be sorted by length.
+  $seconds = function (?string $duration): int {
+      if (! $duration || ! preg_match('/^\d+(:\d{1,2}){0,2}$/', trim($duration))) {
+          return 0;
+      }
+
+      return array_reduce(explode(':', trim($duration)), fn ($total, $part) => $total * 60 + (int) $part, 0);
+  };
+@endphp
+
+<div class="card mt-32" id="browse">
+  <div class="flex justify-between items-center mb-8" style="flex-wrap:wrap; gap:14px;">
+    <div>
+      <div class="eyebrow">{{ $isAdmin ? 'Library and management' : 'Browse the library' }}</div>
+      <h3 class="display-3 mt-12">All tutorials</h3>
+      <p class="text-faint mt-8" style="font-size:12.5px; max-width:560px;">
+        The most watched come first. Sort and filter to find what to learn next.
+      </p>
+    </div>
+    @if ($isAdmin)
+      <a href="{{ route('tutorials.create') }}" class="btn btn-ghost btn-sm">Add tutorial</a>
+    @endif
   </div>
-  <table class="mt-20" id="manage-table">
-    <thead>
-      <tr><th>Tutorial</th><th>Level</th><th>Type</th><th>Views</th><th style="text-align:right;">Actions</th></tr>
-    </thead>
-    <tbody>
-      @forelse ($allTutorials as $tutorial)
-        <tr class="{{ $loop->index >= $manageLimit ? 'is-collapsed' : '' }}"
-            @if ($loop->index >= $manageLimit) data-extra @endif>
-          <td style="font-weight:500;">
-            <a href="{{ route('tutorials.show', $tutorial) }}" style="text-decoration:underline; text-underline-offset:3px;">{{ $tutorial->title }}</a>
-          </td>
-          <td><span class="badge">{{ $tutorial->skill_level_label }}</span></td>
-          <td class="text-faint">{{ $tutorial->isContribution() ? 'Community' : 'Featured' }}</td>
-          <td class="mono">{{ number_format($tutorial->views) }}</td>
-          <td>
-            <div class="flex gap-8" style="justify-content:flex-end;">
-              <a href="{{ route('tutorials.edit', $tutorial) }}" class="btn btn-ghost btn-sm">Edit</a>
-              <form action="{{ route('tutorials.destroy', $tutorial) }}" method="POST" onsubmit="return confirm('Remove this tutorial? This cannot be undone.');">
-                @csrf
-                @method('DELETE')
-                <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
-              </form>
-            </div>
+
+  <div class="browse-filters mt-20" role="group" aria-label="Sort and filter the tutorials">
+    <label>
+      <span>Sort by</span>
+      <select id="browse-sort">
+        <option value="views">Most viewed</option>
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+        <option value="title">Title A to Z</option>
+        <option value="shortest">Shortest first</option>
+        <option value="longest">Longest first</option>
+      </select>
+    </label>
+    <label>
+      <span>Type</span>
+      <select id="browse-type">
+        <option value="all">All types</option>
+        <option value="featured">Featured</option>
+        <option value="community">Community</option>
+      </select>
+    </label>
+    <label>
+      <span>Level</span>
+      <select id="browse-level">
+        <option value="all">All levels</option>
+        @foreach ($skillLevels as $level)
+          <option value="{{ $level }}">{{ ucfirst($level) }}</option>
+        @endforeach
+      </select>
+    </label>
+    <span class="text-faint mono browse-count" id="browse-count" aria-live="polite"></span>
+  </div>
+
+  <div class="table-scroll">
+    <table class="mt-20" id="browse-table">
+      <thead>
+        <tr>
+          <th style="width:44px;">#</th>
+          <th>Tutorial</th>
+          <th>Level</th>
+          <th>Type</th>
+          <th>Duration</th>
+          <th>Views</th>
+          @if ($isAdmin)<th style="text-align:right;">Actions</th>@endif
+        </tr>
+      </thead>
+      <tbody>
+        @foreach ($allTutorials as $tutorial)
+          <tr data-row
+              data-views="{{ (int) $tutorial->views }}"
+              data-created="{{ $tutorial->created_at?->timestamp ?? 0 }}"
+              data-title="{{ Str::lower($tutorial->title) }}"
+              data-seconds="{{ $seconds($tutorial->duration) }}"
+              data-type="{{ $tutorial->isContribution() ? 'community' : 'featured' }}"
+              data-level="{{ $tutorial->skill_level }}">
+            <td class="mono text-faint" data-rank></td>
+            <td>
+              <a href="{{ route('tutorials.show', $tutorial) }}" class="browse-title">
+                @if ($tutorial->thumbnail_url)
+                  <img src="{{ $tutorial->thumbnail_url }}" alt="" loading="lazy"
+                       onerror="this.style.visibility='hidden';">
+                @endif
+                <span>{{ $tutorial->title }}</span>
+              </a>
+            </td>
+            <td><span class="badge">{{ $tutorial->skill_level_label }}</span></td>
+            <td class="text-faint">
+              {{ $tutorial->isContribution() ? 'Community' : 'Featured' }}
+              @if ($tutorial->isContribution() && $tutorial->contributor_country)
+                <div class="mono" style="font-size:10.5px;">{{ $tutorial->contributor_country }}</div>
+              @endif
+            </td>
+            <td class="mono">{{ $tutorial->duration ?? '—' }}</td>
+            <td class="mono">{{ number_format($tutorial->views) }}</td>
+            @if ($isAdmin)
+              <td>
+                <div class="flex gap-8" style="justify-content:flex-end;">
+                  <a href="{{ route('tutorials.edit', $tutorial) }}" class="btn btn-ghost btn-sm">Edit</a>
+                  <form action="{{ route('tutorials.destroy', $tutorial) }}" method="POST" onsubmit="return confirm('Remove this tutorial? This cannot be undone.');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+                  </form>
+                </div>
+              </td>
+            @endif
+          </tr>
+        @endforeach
+        <tr id="browse-empty" class="is-collapsed">
+          <td colspan="{{ $isAdmin ? 7 : 6 }}" class="text-faint" style="text-align:center;">
+            @if ($allTutorials->isEmpty())
+              The library is empty.
+              @if ($isAdmin)<a href="{{ route('tutorials.create') }}" style="text-decoration:underline;">Add the first tutorial.</a>@endif
+            @else
+              No tutorial matches these filters.
+            @endif
           </td>
         </tr>
-      @empty
-        <tr><td colspan="5" class="text-faint" style="text-align:center;">The library is empty. <a href="{{ route('tutorials.create') }}" style="text-decoration:underline;">Add the first tutorial.</a></td></tr>
-      @endforelse
-    </tbody>
-  </table>
+      </tbody>
+    </table>
+  </div>
 
-  @if ($allTutorials->count() > $manageLimit)
-    <div class="show-more-row">
-      <button type="button" class="btn btn-ghost btn-sm"
-              data-expand="#manage-table"
-              aria-expanded="false"
-              aria-controls="manage-table"
-              data-more="Show all {{ $allTutorials->count() }} tutorials"
-              data-less="Show fewer">
-        Show all {{ $allTutorials->count() }} tutorials
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-      </button>
-    </div>
-  @endif
+  <div class="show-more-row">
+    <button type="button" class="btn btn-ghost btn-sm is-collapsed" id="browse-more" aria-controls="browse-table" aria-expanded="false">
+      <span data-label>Show all</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+  </div>
 </div>
-@endif
 
 @endsection
 
@@ -275,5 +374,98 @@ document.querySelectorAll('[data-expand]').forEach(function (button) {
     }
   });
 });
+
+/** All tutorials: sort, filter and show a page at a time, without reloading. */
+(function () {
+  var table = document.getElementById('browse-table');
+  if (!table) { return; }
+
+  var LIMIT = 10;
+  var body = table.tBodies[0];
+  var rows = Array.prototype.slice.call(body.querySelectorAll('[data-row]'));
+  var empty = document.getElementById('browse-empty');
+  var count = document.getElementById('browse-count');
+  var more = document.getElementById('browse-more');
+  var controls = {
+    sort: document.getElementById('browse-sort'),
+    type: document.getElementById('browse-type'),
+    level: document.getElementById('browse-level'),
+  };
+  var showAll = false;
+
+  var ORDER = {
+    views:    function (a, b) { return b.dataset.views - a.dataset.views; },
+    newest:   function (a, b) { return b.dataset.created - a.dataset.created; },
+    oldest:   function (a, b) { return a.dataset.created - b.dataset.created; },
+    title:    function (a, b) { return a.dataset.title.localeCompare(b.dataset.title); },
+    // Tutorials without a duration go last either way.
+    shortest: function (a, b) { return (Number(a.dataset.seconds) || Infinity) - (Number(b.dataset.seconds) || Infinity); },
+    longest:  function (a, b) { return b.dataset.seconds - a.dataset.seconds; },
+  };
+
+  // The choice is kept in the address, so a reload keeps the same view.
+  var address = new URL(window.location.href);
+  Object.keys(controls).forEach(function (key) {
+    var wanted = address.searchParams.get('browse_' + key);
+    if (wanted && controls[key].querySelector('option[value="' + wanted + '"]')) {
+      controls[key].value = wanted;
+    }
+  });
+
+  function remember() {
+    if (!window.history || !window.history.replaceState) { return; }
+    var url = new URL(window.location.href);
+    Object.keys(controls).forEach(function (key) {
+      var defaultValue = key === 'sort' ? 'views' : 'all';
+      if (controls[key].value === defaultValue) { url.searchParams.delete('browse_' + key); }
+      else { url.searchParams.set('browse_' + key, controls[key].value); }
+    });
+    window.history.replaceState(null, '', url.toString());
+  }
+
+  function render() {
+    var sort = ORDER[controls.sort.value] || ORDER.views;
+    var type = controls.type.value;
+    var level = controls.level.value;
+
+    var matching = rows.filter(function (row) {
+      return (type === 'all' || row.dataset.type === type)
+          && (level === 'all' || row.dataset.level === level);
+    }).sort(sort);
+
+    rows.forEach(function (row) { row.classList.add('is-collapsed'); });
+
+    matching.forEach(function (row, index) {
+      body.insertBefore(row, empty);
+      row.querySelector('[data-rank]').textContent = index + 1;
+      row.classList.toggle('is-collapsed', !showAll && index >= LIMIT);
+    });
+
+    empty.classList.toggle('is-collapsed', matching.length > 0);
+    count.textContent = matching.length + ' of ' + rows.length + ' tutorials';
+
+    var hidden = matching.length > LIMIT;
+    more.classList.toggle('is-collapsed', !hidden);
+    more.setAttribute('aria-expanded', showAll ? 'true' : 'false');
+    more.querySelector('[data-label]').textContent = showAll ? 'Show fewer' : 'Show all ' + matching.length;
+    more.querySelector('svg').style.transform = showAll ? 'rotate(180deg)' : '';
+  }
+
+  Object.keys(controls).forEach(function (key) {
+    controls[key].addEventListener('change', function () {
+      showAll = false;
+      remember();
+      render();
+    });
+  });
+
+  more.addEventListener('click', function () {
+    showAll = !showAll;
+    render();
+    if (!showAll) { table.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  });
+
+  render();
+})();
 </script>
 @endpush

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Support\Siteswap\PatternLibrary;
 use App\Support\Siteswap\SiteswapException;
 use App\Support\Siteswap\SiteswapPattern;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -12,7 +13,7 @@ use Illuminate\View\View;
 class SimulatorController extends Controller
 {
     /** The simulator, showing whichever pattern was asked for. */
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
         $requested = trim((string) $request->query('pattern', PatternLibrary::default()));
 
@@ -25,6 +26,17 @@ class SimulatorController extends Controller
             $pattern = SiteswapPattern::read($requested);
         } catch (SiteswapException $e) {
             $problem = $e->getMessage();
+        }
+
+        // Full-screen mode asks for a new pattern without leaving the page.
+        if ($request->expectsJson()) {
+            return response()->json([
+                'input' => $requested,
+                'pattern' => $pattern?->toArray(),
+                'summary' => $pattern?->describe(),
+                'problem' => $problem,
+                'faults' => array_column($pattern?->faults ?? [], 'message'),
+            ]);
         }
 
         return view('simulator.index', [

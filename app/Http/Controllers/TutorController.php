@@ -60,22 +60,42 @@ class TutorController extends Controller
         ]);
     }
 
-    /** One tutor, with a week of their calendar (FR11). */
+    /** One tutor, with a week or a month of their calendar (FR11). */
     public function show(Request $request, TutorProfile $profile): View
     {
         $monday = $this->mondayFor($request->query('week'));
+        $view = $request->query('view') === 'month' ? 'month' : 'week';
 
         $profile->load('owner')->loadAvg('reviews', 'rating')->loadCount('reviews');
 
-        return view('tutors.show', [
+        $data = [
             'profile' => $profile,
             'reviews' => $profile->reviews()->with('student')->latest()->get(),
+            'view' => $view,
             'monday' => $monday,
-            'days' => $this->weekFrom($monday, $profile),
-            'previousWeek' => $this->stepWeek($monday, -1),
-            'nextWeek' => $this->stepWeek($monday, 1),
             'openCount' => $this->openSlotCount($profile),
-        ]);
+            'pickedDay' => $this->pickedDay($request->query('day'), $monday),
+        ];
+
+        if ($view === 'month') {
+            // A month opened from a week shows the month that week starts in.
+            $month = $this->monthFor($request->query('month'), $monday);
+
+            $data += [
+                'month' => $month,
+                'monthDays' => $this->monthFrom($month, $profile),
+                'previousMonth' => $this->stepMonth($month, -1),
+                'nextMonth' => $this->stepMonth($month, 1),
+            ];
+        } else {
+            $data += [
+                'days' => $this->weekFrom($monday, $profile),
+                'previousWeek' => $this->stepWeek($monday, -1),
+                'nextWeek' => $this->stepWeek($monday, 1),
+            ];
+        }
+
+        return view('tutors.show', $data);
     }
 
     // A tutor's own listing (FR10)
@@ -181,6 +201,101 @@ class TutorController extends Controller
         return redirect()
             ->route('tutors.edit')
             ->with('status', 'The slot on '.$when.' has been withdrawn.');
+    }
+
+    // Building a month
+
+    /** The first day of the month being looked at, kept within reach of the week arrows. */
+    private function monthFor(mixed $asked, Carbon $monday): Carbon
+    {
+        [$first, $last] = $this->monthRange();
+        $month = $monday->copy()->startOfMonth();
+
+        if (is_string($asked) && preg_match('/^\d{4}-\d{2}$/', $asked)) {
+            try {
+                $month = Carbon::createFromFormat('Y-m-d', $asked.'-01')->startOfMonth();
+            } catch (\Throwable) {
+                // Falls back to the week's month.
+            }
+        }
+
+        return $month->lt($first) ? $first : ($month->gt($last) ? $last : $month);
+    }
+
+    /**
+     * The earliest and latest months that hold a reachable week.
+     *
+     * @return array{0:Carbon, 1:Carbon}
+     */
+    private function monthRange(): array
+    {
+        $thisMonday = now()->startOfWeek();
+
+        return [
+            $thisMonday->copy()->subWeeks(self::WEEKS_BACK)->startOfMonth(),
+            $thisMonday->copy()->addWeeks(self::WEEKS_AHEAD)->addDays(6)->startOfMonth(),
+        ];
+    }
+
+    /** The month n steps away as "Y-m", or null if out of range. */
+    private function stepMonth(Carbon $month, int $steps): ?string
+    {
+        [$first, $last] = $this->monthRange();
+        $target = $month->copy()->addMonthsNoOverflow($steps);
+
+        return $target->lt($first) || $target->gt($last) ? null : $target->format('Y-m');
+    }
+
+    /**
+     * Whole weeks covering the month, each day with its open and booked slot counts.
+     *
+     * @return list<array{date:Carbon, inMonth:bool, reachable:bool, open:int, booked:int}>
+     */
+    private function monthFrom(Carbon $month, TutorProfile $profile): array
+    {
+        $start = $month->copy()->startOfWeek();
+        $end = $month->copy()->endOfMonth()->endOfWeek();
+        $thisMonday = now()->startOfWeek();
+        $earliest = $thisMonday->copy()->subWeeks(self::WEEKS_BACK);
+        $latest = $thisMonday->copy()->addWeeks(self::WEEKS_AHEAD)->addDays(6)->endOfDay();
+
+        $slots = $profile->availabilities()
+            ->whereBetween('starts_at', [$start->copy()->startOfDay(), $end])
+            ->with('heldBy')
+            ->get()
+            ->groupBy(fn (Availability $slot): string => $slot->starts_at->toDateString());
+
+        $days = [];
+
+        for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
+            $onDay = $slots->get($date->toDateString(), collect());
+
+            $days[] = [
+                'date' => $date->copy(),
+                'inMonth' => $date->month === $month->month,
+                'reachable' => $date->betweenIncluded($earliest, $latest),
+                'open' => $onDay->filter(fn (Availability $slot): bool => $slot->heldBy->isEmpty() && ! $slot->hasPassed())->count(),
+                'booked' => $onDay->filter(fn (Availability $slot): bool => $slot->heldBy->isNotEmpty())->count(),
+            ];
+        }
+
+        return $days;
+    }
+
+    /** A day picked from the month view, if it falls in the week shown. */
+    private function pickedDay(mixed $asked, Carbon $monday): ?Carbon
+    {
+        if (! is_string($asked) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $asked)) {
+            return null;
+        }
+
+        try {
+            $day = Carbon::createFromFormat('Y-m-d', $asked)->startOfDay();
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $day->betweenIncluded($monday, $monday->copy()->addDays(6)->endOfDay()) ? $day : null;
     }
 
     // Building a week
