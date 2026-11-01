@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Support\PasswordRules;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use Kreait\Firebase\Contract\Auth as FirebaseAuth;
@@ -37,10 +38,10 @@ class CreateUser extends Command
         }
 
         // Prompting keeps the password out of your shell history.
-        $password = (string) ($this->option('password') ?: $this->secret('Password (at least 6 characters)'));
+        $password = (string) ($this->option('password') ?: $this->secret('Password ('.PasswordRules::summary().')'));
 
-        if (mb_strlen($password) < 6) {
-            $this->error('Firebase requires a password of at least 6 characters.');
+        if ($problem = PasswordRules::message($password)) {
+            $this->error($problem);
 
             return self::FAILURE;
         }

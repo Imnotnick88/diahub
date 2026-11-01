@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Support\PasswordRules;
 use Illuminate\Console\Command;
 use Kreait\Firebase\Contract\Auth as FirebaseAuth;
 use Throwable;
@@ -59,10 +60,10 @@ class ResetPassword extends Command
         }
 
         // Option B: set the password directly.
-        $password = (string) ($this->option('password') ?: $this->secret('New password (at least 6 characters)'));
+        $password = (string) ($this->option('password') ?: $this->secret('New password ('.PasswordRules::summary().')'));
 
-        if (mb_strlen($password) < 6) {
-            $this->error('Firebase requires a password of at least 6 characters.');
+        if ($problem = PasswordRules::message($password)) {
+            $this->error($problem);
 
             return self::FAILURE;
         }

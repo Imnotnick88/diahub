@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A tutor's request to add, change or remove a tutorial (FR29/FR30).
+ * A tutor's request to add, change or remove a tutorial .
  *
  * @property int         $id
  * @property string      $type

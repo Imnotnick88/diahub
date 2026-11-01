@@ -76,6 +76,25 @@
   .field input.is-bad{ border-color:var(--danger); }
   .field input.is-bad:focus{ border-color:var(--danger); }
 
+  /* Password rules on the registration form. */
+  .pw-rules{
+    list-style:none; margin:-9px 0 18px; padding:0;
+    display:grid; grid-template-columns:1fr 1fr; gap:4px 12px;
+    font-size:11.5px; line-height:1.4; color:var(--white-faint);
+  }
+  .pw-rules li{ display:flex; align-items:center; gap:6px; }
+  .pw-rules li::before{
+    content:''; width:6px; height:6px; border-radius:50%;
+    background:currentColor; opacity:.5; flex-shrink:0; margin:0 3px;
+  }
+  .pw-rules li.is-met{ color:var(--success); }
+  .pw-rules li.is-met::before{
+    width:12px; height:12px; margin:0; border-radius:0; opacity:1; background:none;
+    content:'\2713'; font-size:12px; line-height:12px; text-align:center;
+  }
+  .pw-rules.show-missing li:not(.is-met){ color:var(--danger); }
+  @media(max-width:420px){ .pw-rules{ grid-template-columns:1fr; } }
+
   @media(max-width:900px){ .auth-shell{ grid-template-columns:1fr; } .auth-visual{ display:none; } }
 </style>
 </head>

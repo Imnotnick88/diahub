@@ -26,7 +26,9 @@
     'auth/wrong-password':         'Email or password is incorrect.',
     'auth/invalid-credential':     'Email or password is incorrect.',
     'auth/email-already-in-use':   'An account with that email already exists. Try signing in instead.',
-    'auth/weak-password':          'Your password must be at least 6 characters.',
+    'auth/weak-password':          'Your password must be at least 8 characters, with a capital letter, a number and a symbol.',
+    'auth/password-does-not-meet-requirements':
+      'Your password must be at least 8 characters, with a capital letter, a number and a symbol.',
     'auth/too-many-requests':      'Too many attempts. Please wait a moment and try again.',
     'auth/network-request-failed': 'Network problem. Check your connection and try again.',
     'auth/operation-not-allowed':  'That way of signing in has not been enabled in the Firebase console.',
@@ -223,6 +225,32 @@
   // Also re-check when the first field is edited after the second.
   passwordField.addEventListener('input', describeMatch);
 
+  // The same rules as the Firebase password policy and App\Support\PasswordRules.
+  const SYMBOLS = '^$*.[]{}()?"!@#%&/\\,><\':;|_~`';
+  const RULES = {
+    length: (p) => p.length >= 8,
+    upper:  (p) => /[A-Z]/.test(p),
+    number: (p) => /[0-9]/.test(p),
+    symbol: (p) => [...p].some((c) => SYMBOLS.includes(c)),
+  };
+  const rulesList = document.getElementById('pw-rules');
+
+  function missingRules(password) {
+    return Object.keys(RULES).filter((rule) => !RULES[rule](password));
+  }
+
+  function describeRules() {
+    const missing = missingRules(passwordField.value);
+
+    rulesList.querySelectorAll('li').forEach((item) => {
+      item.classList.toggle('is-met', !missing.includes(item.dataset.rule));
+    });
+
+    return missing;
+  }
+
+  passwordField.addEventListener('input', describeRules);
+
   document.getElementById('register-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     clearMessages();
@@ -238,8 +266,11 @@
       return;
     }
 
-    if (password.length < 6) {
-      showError('Your password must be at least 6 characters.');
+    // The missing rules turn red so it is clear what is still needed.
+    if (describeRules().length > 0) {
+      rulesList.classList.add('show-missing');
+      showError('Your password must be at least 8 characters, with a capital letter, a number and a symbol.');
+      passwordField.focus();
       return;
     }
 

@@ -27,8 +27,17 @@
   </div>
   <div class="field">
     <label for="password">Password</label>
-    <input id="password" name="password" type="password" placeholder="At least 6 characters" autocomplete="new-password" required>
+    <input id="password" name="password" type="password" placeholder="At least 8 characters" autocomplete="new-password"
+           aria-describedby="pw-rules" required>
   </div>
+
+  {{-- Each rule ticks as the password is typed. --}}
+  <ul class="pw-rules" id="pw-rules" aria-live="polite">
+    <li data-rule="length">At least 8 characters</li>
+    <li data-rule="upper">A capital letter (A-Z)</li>
+    <li data-rule="number">A number (0-9)</li>
+    <li data-rule="symbol">A symbol, such as ! @ # $ %</li>
+  </ul>
 
   {{-- Typing the password twice. --}}
   <div class="field">
