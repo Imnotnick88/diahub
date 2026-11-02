@@ -46,8 +46,12 @@ class FieldLabels
         'slot_date' => 'Date',
         'slot_time' => 'Start time',
         'minutes' => 'Length',
+        'capacity' => 'Places',
+        'repeat_weeks' => 'Repeat',
         'mode' => 'How the lesson is given',
         'availability_id' => 'Time slot',
+        'availability_ids' => 'Time slots',
+        'party_size' => 'People attending',
         'response_note' => 'Reply to the student',
 
         // 3D Configurator and AI Colour Customiser

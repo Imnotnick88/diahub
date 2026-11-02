@@ -16,6 +16,9 @@ class AvailabilityRequest extends FormRequest
     /** How far ahead a tutor may open a slot, in months. */
     public const HORIZON_MONTHS = 12;
 
+    /** The most weeks one weekly repeat may open at once. */
+    public const REPEAT_MAX_WEEKS = 12;
+
     public function authorize(): bool
     {
         return true;
@@ -33,6 +36,8 @@ class AvailabilityRequest extends FormRequest
             ],
             'slot_time' => ['required', 'date_format:H:i'],
             'minutes' => ['required', 'integer', Rule::in(Availability::LENGTHS)],
+            'capacity' => ['required', 'integer', 'min:1', 'max:'.Availability::MAX_CAPACITY],
+            'repeat_weeks' => ['nullable', 'integer', 'min:1', 'max:'.self::REPEAT_MAX_WEEKS],
             'mode' => ['required', Rule::in(Availability::MODES)],
             'note' => ['nullable', 'string', 'max:160'],
         ];
@@ -49,6 +54,11 @@ class AvailabilityRequest extends FormRequest
             'slot_time.date_format' => 'Please give the time as hours and minutes, for example 14:30.',
             'minutes.required' => 'Please choose how long the session runs.',
             'minutes.in' => 'Please choose one of the lengths offered.',
+            'repeat_weeks.max' => 'A weekly repeat can open up to '.self::REPEAT_MAX_WEEKS.' weeks at once.',
+            'capacity.required' => 'Please say how many students this slot can take.',
+            'capacity.min' => 'A slot takes at least 1 student.',
+            'capacity.max' => 'A slot can take at most '.Availability::MAX_CAPACITY.' students.',
+            'capacity.integer' => 'Please give the number of places as a whole number.',
             'mode.required' => 'Please say whether this slot is online, in person, or either.',
             'mode.in' => 'Please choose online, in person, or either.',
         ];
@@ -149,9 +159,16 @@ class AvailabilityRequest extends FormRequest
         return [
             'starts_at' => $this->startsAt(),
             'minutes' => (int) $this->input('minutes'),
+            'capacity' => (int) $this->input('capacity', 1),
             'mode' => $this->input('mode'),
             'note' => $this->input('note'),
         ];
+    }
+
+    /** How many weeks in a row to open, 1 for just this date. */
+    public function repeatWeeks(): int
+    {
+        return max(1, min(self::REPEAT_MAX_WEEKS, (int) $this->input('repeat_weeks', 1)));
     }
 
     /** The signed-in tutor's profile. */

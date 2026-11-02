@@ -51,6 +51,9 @@
   .booking-bar .chosen .what{ font-family:var(--font-mono); color:var(--white); }
 
   .how-row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .picked-list{ list-style:none; margin:6px 0 0; padding:0; font-family:var(--font-mono); font-size:11.5px; color:var(--white); }
+  .picked-list li{ padding:3px 0; }
+  .picked-list li .elsewhere{ color:var(--white-faint); }
   .how-row label{ display:inline-flex; align-items:center; gap:6px; font-size:12px; cursor:pointer; }
   .how-row label.is-off{ opacity:.35; cursor:not-allowed; }
 
@@ -276,27 +279,37 @@
 
           <div class="day-slots">
             @foreach ($day['slots'] as $slot)
-              @php($taken = $slot->heldBy->isNotEmpty())
+              @php($taken = $slot->isFull())
+              @php($mine = $slot->isHeldBy($viewer))
               @php($gone = $slot->hasPassed())
+              @php($places = $slot->isGroup() ? $slot->seatsLeft().' of '.$slot->capacity.' left' : null)
 
-              @if ($taken || $gone || $isOwnListing || ! auth()->check())
-                <span class="chip {{ $taken || $gone ? 'is-taken' : '' }}"
-                      title="{{ $taken ? 'Already booked' : ($gone ? 'This time has passed' : ($isOwnListing ? 'Your own slot' : 'Sign in to book this slot')) }}">
+              @if ($taken || $mine || $gone || $isOwnListing || ! auth()->check())
+                <span class="chip {{ ($taken || $gone) && ! $mine ? 'is-taken' : '' }}" data-closed-slot="{{ $slot->id }}"
+                      title="{{ $mine ? 'You have asked for this slot' : ($taken ? ($slot->isGroup() ? 'Every place is taken' : 'Already booked') : ($gone ? 'This time has passed' : ($isOwnListing ? 'Your own slot' : 'Sign in to book this slot'))) }}">
                   {{ $slot->chip_label }}
-                  <span class="how">{{ $taken ? 'booked' : ($gone ? 'passed' : $slot->mode_label) }}</span>
+                  <span class="how">{{ $mine ? 'your request' : ($taken ? ($slot->isGroup() ? 'full' : 'booked') : ($gone ? 'passed' : $slot->mode_label)) }}</span>
+                  @if ($places && ! $taken && ! $gone && ! $mine)
+                    <span class="how">{{ $places }}</span>
+                  @endif
                 </span>
               @else
                 <label class="slot">
-                  <input type="radio" name="availability_id" value="{{ $slot->id }}"
+                  {{-- A checkbox: several slots may be asked for in one go. --}}
+                  <input type="checkbox" name="availability_ids[]" value="{{ $slot->id }}"
                          data-when="{{ $slot->when_label }}"
-                         data-length="{{ $slot->length_label }}"
+                         data-at="{{ $slot->starts_at->timestamp }}"
+                         data-length="{{ $slot->length_label }}{{ $places ? ', group lesson, '.$places : '' }}"
                          data-modes="{{ implode(',', $slot->bookableModes()) }}"
+                         data-left="{{ $slot->seatsLeft() }}"
                          data-note="{{ $slot->note }}"
-                         @checked(old('availability_id') == $slot->id)
-                         required>
+                         @checked(in_array($slot->id, array_map('intval', (array) old('availability_ids', [])), true))>
                   <span class="chip">
                     {{ $slot->chip_label }}
                     <span class="how">{{ $slot->mode_label }}</span>
+                    @if ($places)
+                      <span class="how">{{ $places }}</span>
+                    @endif
                   </span>
                 </label>
               @endif
@@ -327,8 +340,14 @@
         <div class="booking-bar">
           <div style="flex:1; min-width:260px;">
             <p class="text-faint chosen">
-              Selected: <span class="what" id="chosen-slot">nothing yet &mdash; pick a time above</span>
+              Selected: <span class="what" id="chosen-slot">nothing yet &mdash; pick one or more times above</span>
+              <button type="button" class="btn-text" id="clear-picks" hidden
+                      style="font-size:11.5px; margin-left:8px; text-decoration:underline;">clear</button>
             </p>
+            <ul class="picked-list" id="picked-list" hidden></ul>
+
+            {{-- Slots picked on other weeks travel with the form from here. --}}
+            <div id="picked-elsewhere"></div>
 
             <div class="how-row" id="mode-row">
               @foreach (\App\Models\TutorProfile::MODES as $option)
@@ -340,6 +359,14 @@
               @endforeach
             </div>
 
+            {{-- Shown when a group slot is picked: how many people are coming. --}}
+            <div class="field mt-16" id="party-row" style="max-width:260px;" hidden>
+              <label for="party_size">People attending</label>
+              <input type="number" id="party_size" name="party_size" min="1" step="1" inputmode="numeric"
+                     max="{{ \App\Models\Availability::MAX_CAPACITY }}" value="{{ old('party_size', 1) }}">
+              <p class="text-faint" id="party-hint" style="font-size:11px; margin-top:6px;"></p>
+            </div>
+
             <div class="field mt-16" style="max-width:420px;">
               <label for="message">
                 Anything the tutor should know <span class="text-faint">(optional)</span>
@@ -349,8 +376,8 @@
             </div>
           </div>
 
-          <button type="submit" class="btn btn-primary btn-sm">
-            Confirm booking
+          <button type="submit" class="btn btn-primary btn-sm" id="send-request">
+            Send request
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </button>
         </div>
@@ -427,7 +454,7 @@
 
 @push('scripts')
 <script>
-// Keep the selected slot and online/in-person choice in sync.
+// Several slots may be picked, across weeks, with one online/in-person choice and one party size.
 (function () {
   var form = document.getElementById('booking-form');
   if (!form) { return; }
@@ -436,22 +463,98 @@
   var modeRow = document.getElementById('mode-row');
   if (!chosen || !modeRow) { return; }
 
+  var list = document.getElementById('picked-list');
+  var elsewhere = document.getElementById('picked-elsewhere');
+  var clearButton = document.getElementById('clear-picks');
+  var partyRow = document.getElementById('party-row');
+  var partyInput = document.getElementById('party_size');
+  var partyHint = document.getElementById('party-hint');
   var modeLabels = Array.prototype.slice.call(modeRow.querySelectorAll('label'));
+  var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="availability_ids[]"]'));
 
-  function describe(radio) {
-    var parts = [radio.getAttribute('data-when'), radio.getAttribute('data-length')];
-    var note = radio.getAttribute('data-note');
-    if (note) { parts.push(note); }
-    return parts.join(' · ');
+  var KEY = 'diahub-picks-' + @json($profile->id);
+  var MAX = @json(\App\Http\Controllers\BookingController::MAX_PICKS);
+
+  // Picks are kept for this tab only, so moving between weeks does not lose them.
+  function load() {
+    try { return JSON.parse(window.sessionStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
   }
 
-  function applyModes(radio) {
-    var allowed = (radio.getAttribute('data-modes') || '').split(',');
-    var live = [];
+  function save() {
+    try { window.sessionStorage.setItem(KEY, JSON.stringify(picks)); } catch (e) { /* storage blocked */ }
+  }
 
+  function infoFor(box) {
+    var note = box.getAttribute('data-note');
+    return {
+      label: box.getAttribute('data-when') + ' · ' + box.getAttribute('data-length') + (note ? ' · ' + note : ''),
+      modes: box.getAttribute('data-modes') || '',
+      left: Number(box.getAttribute('data-left')) || 1,
+      at: Number(box.getAttribute('data-at')) || 0
+    };
+  }
+
+  var picks = load();
+
+  // A slot shown here as booked or passed can no longer be asked for.
+  Array.prototype.forEach.call(form.querySelectorAll('[data-closed-slot]'), function (chip) {
+    delete picks[chip.getAttribute('data-closed-slot')];
+  });
+
+  boxes.forEach(function (box) {
+    if (picks[box.value]) { box.checked = true; }
+    if (box.checked) { picks[box.value] = infoFor(box); }
+  });
+
+  function visible(id) {
+    return boxes.some(function (box) { return box.value === id; });
+  }
+
+  function refresh() {
+    var ids = Object.keys(picks).sort(function (a, b) { return picks[a].at - picks[b].at; });
+
+    // Hidden inputs for picks from other weeks.
+    elsewhere.innerHTML = '';
+    ids.forEach(function (id) {
+      if (visible(id)) { return; }
+      var input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'availability_ids[]';
+      input.value = id;
+      elsewhere.appendChild(input);
+    });
+
+    // What has been picked, in time order.
+    list.innerHTML = '';
+    ids.forEach(function (id) {
+      var item = document.createElement('li');
+      item.textContent = picks[id].label;
+      if (!visible(id)) {
+        var note = document.createElement('span');
+        note.className = 'elsewhere';
+        note.textContent = '  (another week)';
+        item.appendChild(note);
+      }
+      list.appendChild(item);
+    });
+
+    chosen.textContent = ids.length === 0
+      ? 'nothing yet — pick one or more times above'
+      : ids.length + (ids.length === 1 ? ' slot' : ' slots');
+    list.hidden = ids.length === 0;
+    clearButton.hidden = ids.length === 0;
+
+    // Only the ways every picked slot allows can be chosen.
+    var allowed = null;
+    ids.forEach(function (id) {
+      var modes = picks[id].modes.split(',');
+      allowed = allowed === null ? modes : allowed.filter(function (mode) { return modes.indexOf(mode) !== -1; });
+    });
+
+    var live = [];
     modeLabels.forEach(function (label) {
       var input = label.querySelector('input');
-      var ok = allowed.indexOf(label.getAttribute('data-mode')) !== -1;
+      var ok = allowed === null || allowed.indexOf(label.getAttribute('data-mode')) !== -1;
 
       input.disabled = !ok;
       label.classList.toggle('is-off', !ok);
@@ -459,22 +562,56 @@
       if (!ok) { input.checked = false; } else { live.push(input); }
     });
 
-    // One way of teaching leaves nothing to decide, so decide it.
-    if (live.length === 1) { live[0].checked = true; }
-  }
+    if (ids.length > 0 && live.length === 1) { live[0].checked = true; }
 
-  function refresh() {
-    var radio = form.querySelector('input[name="availability_id"]:checked');
-    if (!radio) { return; }
+    // The party can be no bigger than the fullest picked slot allows.
+    var most = ids.length === 0 ? 1 : Math.min.apply(null, ids.map(function (id) { return picks[id].left; }));
 
-    chosen.textContent = describe(radio);
-    applyModes(radio);
+    if (most > 1) {
+      partyRow.hidden = false;
+      partyInput.max = most;
+      if (Number(partyInput.value) > most) { partyInput.value = most; }
+      partyHint.textContent = ids.length > 1
+        ? 'Up to ' + most + ' people, the places left in the fullest slot you picked. Each slot is booked for this many.'
+        : 'Up to ' + most + ' people can join this slot.';
+    } else {
+      partyRow.hidden = true;
+      partyInput.value = 1;
+    }
   }
 
   form.addEventListener('change', function (event) {
-    if (event.target && event.target.name === 'availability_id') { refresh(); }
+    var box = event.target;
+    if (!box || box.name !== 'availability_ids[]') { return; }
+
+    if (box.checked) {
+      if (Object.keys(picks).length >= MAX) {
+        box.checked = false;
+        chosen.textContent = 'You can pick up to ' + MAX + ' slots at a time.';
+        return;
+      }
+      picks[box.value] = infoFor(box);
+    } else {
+      delete picks[box.value];
+    }
+
+    save();
+    refresh();
   });
 
+  clearButton.addEventListener('click', function () {
+    picks = {};
+    boxes.forEach(function (box) { box.checked = false; });
+    save();
+    refresh();
+  });
+
+  // Sent: the picks are done with.
+  form.addEventListener('submit', function () {
+    try { window.sessionStorage.removeItem(KEY); } catch (e) { /* storage blocked */ }
+  });
+
+  save();
   refresh();
 })();
 </script>

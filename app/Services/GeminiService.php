@@ -47,7 +47,7 @@ class GeminiService
      * @return array{text:string, latency_ms:int, model:string}
      * @throws GeminiException
      */
-    public function complete(string $prompt, string $instruction, array $generation = []): array
+    public function complete(string $prompt, string $instruction, array $generation = [], ?int $budgetSeconds = null): array
     {
         return $this->run([
             'systemInstruction' => [
@@ -60,7 +60,7 @@ class GeminiService
                 (array) config('gemini.generation'),
                 $generation
             ),
-        ]);
+        ], $budgetSeconds);
     }
 
     /**
@@ -70,7 +70,7 @@ class GeminiService
      * @return array{text:string, latency_ms:int, model:string}
      * @throws GeminiException
      */
-    private function run(array $payload): array
+    private function run(array $payload, ?int $budgetSeconds = null): array
     {
         if (! $this->isConfigured()) {
             throw GeminiException::notConfigured();
@@ -81,11 +81,49 @@ class GeminiService
 
         $attempts = max(1, (int) config('gemini.attempts'));
         $lastFailure = null;
+        $timedOut = false;
+        $budget = max(5, $budgetSeconds ?? (int) config('gemini.total_seconds'));
+
+        // Less thinking means a much quicker answer.
+        $level = trim((string) config('gemini.thinking_level'));
+
+        if ($level !== '') {
+            $payload['generationConfig']['thinkingConfig'] = ['thinkingLevel' => $level];
+        }
 
         foreach ($this->models() as $model) {
+            // Stop before the person waiting gives up.
+            if (microtime(true) - $startedAt > $budget) {
+                break;
+            }
+
             for ($attempt = 1; $attempt <= $attempts; $attempt++) {
-                $response = $this->send($model, $payload);
+                $response = $this->send($model, $payload, $this->timeLeft($startedAt, $budget));
+
+                // Too slow to answer: another model may be quicker.
+                if ($response === null) {
+                    $timedOut = true;
+
+                    break;
+                }
+
                 $status = $response->status();
+
+                // A model that does not accept the thinking setting is asked again without it.
+                if ($status === 400 && isset($payload['generationConfig']['thinkingConfig'])
+                    && str_contains(strtolower((string) data_get($response->json(), 'error.message')), 'think')) {
+                    Log::info('Gemini refused the thinking setting, asking without it.', ['model' => $model]);
+                    unset($payload['generationConfig']['thinkingConfig']);
+                    $response = $this->send($model, $payload, $this->timeLeft($startedAt, $budget));
+
+                    if ($response === null) {
+                        $timedOut = true;
+
+                        break;
+                    }
+
+                    $status = $response->status();
+                }
 
                 if ($response->successful()) {
                     return [
@@ -117,6 +155,13 @@ class GeminiService
             Log::info('Gemini falling back to another model.', ['exhausted' => $model]);
         }
 
+        if ($lastFailure === null && $timedOut) {
+            throw new GeminiException(
+                'Gemini did not answer within the time allowed on any model.',
+                'The AI took too long to answer. Please try again in a moment.'
+            );
+        }
+
         [$status, $body] = $lastFailure ?? [503, null];
 
         $this->throwForFailedResponse($status, $body);
@@ -141,9 +186,10 @@ class GeminiService
      * One request to one model.
      *
      * @param  array<string, mixed>  $payload
+     * @return Response|null  null when the model was reached but too slow to answer
      * @throws GeminiException  when the service cannot be reached at all.
      */
-    private function send(string $model, array $payload): Response
+    private function send(string $model, array $payload, ?int $timeout = null): ?Response
     {
         $url = rtrim((string) config('gemini.endpoint'), '/')
             .'/models/'.$model.':generateContent';
@@ -155,9 +201,19 @@ class GeminiService
                     'Content-Type' => 'application/json',
                 ])
                 ->connectTimeout((int) config('gemini.connect_timeout'))
-                ->timeout((int) config('gemini.timeout'))
+                ->timeout($timeout ?? (int) config('gemini.timeout'))
                 ->post($url, $payload);
         } catch (ConnectionException $e) {
+            // cURL error 28 is a timeout: the model was reached but answered too slowly.
+            if (str_contains($e->getMessage(), 'cURL error 28')) {
+                Log::warning('Gemini was too slow to answer, trying the next model.', [
+                    'model' => $model,
+                    'error' => $e->getMessage(),
+                ]);
+
+                return null;
+            }
+
             Log::warning('Gemini could not be reached.', ['error' => $e->getMessage()]);
 
             throw new GeminiException(
@@ -165,6 +221,14 @@ class GeminiService
                 'The assistant could not be reached. Please check your internet connection and try again.'
             );
         }
+    }
+
+    /** Seconds this request may still wait, never more than the configured timeout. */
+    private function timeLeft(float $startedAt, int $budget): int
+    {
+        $left = (int) floor($budget - (microtime(true) - $startedAt));
+
+        return max(5, min((int) config('gemini.timeout'), $left));
     }
 
     /** A temporary error worth retrying. */

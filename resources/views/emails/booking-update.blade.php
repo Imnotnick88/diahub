@@ -22,6 +22,9 @@ This is a reminder that your lesson {{ $isTutor ? 'teaching' : 'with' }} **{{ $o
 <x-mail::panel>
 **When:** {{ $when }}<br>
 **How:** {{ $mode }}
+@if ($booking->party_size > 1)
+<br>**People attending:** {{ $booking->party_size }}
+@endif
 @if (filled($place))
 <br>**Where or how to join:** {{ $place }}
 @endif

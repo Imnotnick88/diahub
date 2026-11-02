@@ -221,13 +221,30 @@
             </x-field>
           </div>
 
+          <x-field name="repeat_weeks" label="Repeat" hint="(each date can still be withdrawn on its own, for a holiday)">
+            <select id="repeat_weeks" name="repeat_weeks">
+              <option value="1" @selected((int) old('repeat_weeks', 1) === 1)>Just this date</option>
+              @for ($weeks = 2; $weeks <= \App\Http\Requests\AvailabilityRequest::REPEAT_MAX_WEEKS; $weeks++)
+                <option value="{{ $weeks }}" @selected((int) old('repeat_weeks', 1) === $weeks)>
+                  Every week, same day and time, for {{ $weeks }} weeks
+                </option>
+              @endfor
+            </select>
+          </x-field>
+
+          <x-field name="capacity" label="Places" hint="(1 for a private lesson, more for a group)">
+            <input type="number" id="capacity" name="capacity" required inputmode="numeric"
+                   min="1" max="{{ \App\Models\Availability::MAX_CAPACITY }}" step="1"
+                   value="{{ old('capacity', 1) }}" style="max-width:120px;">
+          </x-field>
+
           <x-field name="note" label="Where, or anything else" hint="(optional)">
             <input type="text" id="note" name="note" maxlength="160"
                    placeholder="Taman Desa community hall"
                    value="{{ old('note') }}">
           </x-field>
 
-          <button type="submit" class="btn btn-primary btn-sm mt-8">Open this slot</button>
+          <button type="submit" class="btn btn-primary btn-sm mt-8">Open slot</button>
         </form>
       </div>
 
@@ -237,18 +254,42 @@
           <span class="badge">{{ $slots->count() }}</span>
         </div>
 
+        @php($seriesSeen = [])
         @forelse ($slots as $slot)
           @php($holder = $slot->heldBy->first())
+          @php($taken = $slot->heldBy->count())
 
           <div class="slot-row {{ $holder ? 'is-booked' : '' }}">
             <div style="flex:1; min-width:0;">
               <div class="at">{{ $slot->when_label }}</div>
               <div class="sub">
-                {{ $slot->length_label }} &middot; {{ $slot->mode_label }}@if ($slot->note) &middot; {{ $slot->note }} @endif
+                {{ $slot->length_label }} &middot; {{ $slot->mode_label }} &middot; {{ $slot->capacity_label }}@if ($slot->isWeekly()) &middot; weekly @endif @if ($slot->note) &middot; {{ $slot->note }} @endif
               </div>
+              {{-- The first date of a weekly repeat offers to withdraw the rest together. --}}
+              @if ($slot->isWeekly() && ! in_array($slot->series, $seriesSeen, true))
+                @php($seriesSeen[] = $slot->series)
+                @php($seriesLeft = $slots->where('series', $slot->series)->count())
+                @if ($seriesLeft > 1)
+                  <form method="POST" action="{{ route('tutors.series.destroy', $slot->series) }}" class="mt-8"
+                        onsubmit="return confirm('Withdraw every open date in this weekly repeat? Booked dates are kept.');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-text btn-sm" style="padding-left:0;">
+                      Withdraw the open dates in this weekly repeat
+                    </button>
+                  </form>
+                @endif
+              @endif
+              @if ($slot->isGroup() && $taken > 0)
+                <div class="sub">
+                  {{ $slot->heldBy->map(fn ($booking) => ($booking->student?->name ?? 'a student').($booking->party_size > 1 ? ' +'.($booking->party_size - 1) : '').($booking->isApproved() ? '' : ' (requested)'))->implode(', ') }}
+                </div>
+              @endif
             </div>
 
-            @if ($holder)
+            @if ($holder && $slot->isGroup())
+              <span class="badge">{{ $slot->seatsTaken() }} of {{ $slot->capacity }} places taken</span>
+            @elseif ($holder)
               <span class="badge">
                 {{ $holder->isApproved() ? 'Confirmed' : 'Requested' }}:
                 {{ $holder->student?->name ?? 'a student' }}

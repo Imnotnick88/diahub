@@ -13,6 +13,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /** Tutor Scheduling, the tutor's half (FR10, FR11). */
@@ -44,7 +46,7 @@ class TutorController extends Controller
             ->withAvg('reviews', 'rating')
             ->withCount('reviews')
             ->withCount(['availabilities as open_slots' => function ($query) {
-                $query->upcoming()->whereDoesntHave('heldBy');
+                $query->upcoming()->hasSeatsLeft();
             }])
             ->orderByDesc('open_slots')
             ->orderBy('display_name')
@@ -173,13 +175,93 @@ class TutorController extends Controller
 
         abort_if($profile === null, 404);
 
-        $slot = new Availability($request->slot());
-        $slot->tutor_profile_id = $profile->id;
-        $slot->save();
+        $base = $request->slot();
+        $weeks = $request->repeatWeeks();
+
+        // Slots opened together share a series, so the rest can be withdrawn in one go.
+        $series = $weeks > 1 ? (string) Str::uuid() : null;
+        $opened = [];
+        $skipped = [];
+
+        DB::transaction(function () use ($profile, $base, $weeks, $series, &$opened, &$skipped) {
+            for ($week = 0; $week < $weeks; $week++) {
+                $start = $base['starts_at']->copy()->addWeeks($week);
+
+                // The first date was checked by the form; later ones may clash with slots already open.
+                if ($week > 0 && $this->clashes($profile, $start, $base['minutes'])) {
+                    $skipped[] = $start;
+
+                    continue;
+                }
+
+                $slot = new Availability(['starts_at' => $start, 'series' => $series] + $base);
+                $slot->tutor_profile_id = $profile->id;
+                $slot->save();
+
+                $opened[] = $slot;
+            }
+        });
+
+        $first = $opened[0];
+
+        if (count($opened) === 1 && $skipped === []) {
+            $message = 'Slot opened for '.$first->when_label.'.';
+        } else {
+            $last = end($opened);
+            $message = 'Opened '.count($opened).' '.$first->starts_at->format('l').' slots at '
+                .$first->starts_at->format('g:i A').', from '.$first->starts_at->format('j M')
+                .' to '.$last->starts_at->format('j M Y').'.';
+        }
+
+        if ($skipped !== []) {
+            $message .= ' Skipped '.collect($skipped)->map(fn (Carbon $day): string => $day->format('j M'))->implode(', ')
+                .', which '.(count($skipped) === 1 ? 'clashes' : 'clash').' with a slot you already have.';
+        }
 
         return redirect()
             ->route('tutors.edit')
-            ->with('status', 'Slot opened for '.$slot->when_label.'.');
+            ->with('status', $message);
+    }
+
+    /** Withdraw every open date left in a weekly repeat. Booked dates are kept. */
+    public function destroySeries(string $series): RedirectResponse
+    {
+        $profile = $this->profileFor(Auth::user());
+
+        abort_if($profile === null, 404);
+
+        $slots = $profile->availabilities()
+            ->where('series', $series)
+            ->upcoming()
+            ->withCount('heldBy')
+            ->get();
+
+        abort_if($slots->isEmpty(), 404);
+
+        $open = $slots->where('held_by_count', 0);
+        $booked = $slots->count() - $open->count();
+
+        Availability::query()->whereKey($open->modelKeys())->delete();
+
+        $message = 'Withdrew '.$open->count().' open '.Str::plural('date', $open->count()).' from that weekly repeat.';
+
+        if ($booked > 0) {
+            $message .= ' '.$booked.' booked '.Str::plural('date', $booked).' '.($booked === 1 ? 'was' : 'were')
+                .' kept. Decline those bookings first if they should go too.';
+        }
+
+        return redirect()
+            ->route('tutors.edit')
+            ->with('status', $message);
+    }
+
+    /** Whether a new slot at this time would overlap one the tutor already has. */
+    private function clashes(TutorProfile $profile, Carbon $start, int $minutes): bool
+    {
+        return $profile->availabilities()
+            ->whereDate('starts_at', $start->toDateString())
+            ->get()
+            ->contains(fn (Availability $existing): bool => $existing->overlaps($start, $minutes));
     }
 
     /** Withdraw a slot. */
@@ -274,7 +356,7 @@ class TutorController extends Controller
                 'date' => $date->copy(),
                 'inMonth' => $date->month === $month->month,
                 'reachable' => $date->betweenIncluded($earliest, $latest),
-                'open' => $onDay->filter(fn (Availability $slot): bool => $slot->heldBy->isEmpty() && ! $slot->hasPassed())->count(),
+                'open' => $onDay->filter(fn (Availability $slot): bool => ! $slot->isFull() && ! $slot->hasPassed())->count(),
                 'booked' => $onDay->filter(fn (Availability $slot): bool => $slot->heldBy->isNotEmpty())->count(),
             ];
         }
@@ -376,7 +458,7 @@ class TutorController extends Controller
     {
         return $profile->availabilities()
             ->upcoming()
-            ->whereDoesntHave('heldBy')
+            ->hasSeatsLeft()
             ->count();
     }
 

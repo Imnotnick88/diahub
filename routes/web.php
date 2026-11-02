@@ -123,6 +123,9 @@ Route::middleware(['auth', EnsureRole::class.':tutor'])->group(function () {
 
     Route::post('tutors/me/slots', [TutorController::class, 'storeSlot'])->name('tutors.slots.store');
     Route::delete('tutors/me/slots/{slot}', [TutorController::class, 'destroySlot'])->name('tutors.slots.destroy');
+    Route::delete('tutors/me/series/{series}', [TutorController::class, 'destroySeries'])
+        ->where('series', '[0-9a-f-]{36}')
+        ->name('tutors.series.destroy');
 });
 
 Route::get('tutors/{profile}', [TutorController::class, 'show'])->name('tutors.show');

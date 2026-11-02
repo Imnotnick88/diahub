@@ -44,6 +44,7 @@ class Booking extends Model
         'tutor_id',
         'status',
         'mode',
+        'party_size',
         'message',
         'held_slot',
         'reviewed_at',
@@ -56,6 +57,7 @@ class Booking extends Model
     protected function casts(): array
     {
         return [
+            'party_size' => 'integer',
             'reviewed_at' => 'datetime',
             'student_seen_at' => 'datetime',
             'tutor_seen_at' => 'datetime',
@@ -196,6 +198,14 @@ class Booking extends Model
             'cancelled' => 'Called off',
             default => 'Awaiting the tutor',
         };
+    }
+
+    /** "1 person" or "3 people". */
+    public function getPartyLabelAttribute(): string
+    {
+        $size = max(1, (int) $this->party_size);
+
+        return $size.' '.($size === 1 ? 'person' : 'people');
     }
 
     public function getModeLabelAttribute(): string

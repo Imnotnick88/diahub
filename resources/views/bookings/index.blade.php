@@ -88,6 +88,7 @@
               ? 'Teaching '.($booking->student?->name ?? 'a student')
               : 'With '.($booking->tutor?->name ?? 'your tutor') }}
           &middot; {{ $booking->mode_label }}
+          @if ($booking->party_size > 1) &middot; {{ $booking->party_label }} @endif
         </div>
       </div>
     @endforeach
@@ -120,6 +121,7 @@
         <div class="sub">
           {{ $booking->mode_label }}
           @if ($booking->availability) &middot; {{ $booking->availability->length_label }} @endif
+          @if ($booking->party_size > 1) &middot; for {{ $booking->party_label }} @endif
           &middot; asked {{ $booking->created_at?->diffForHumans() }}
         </div>
 
@@ -173,6 +175,7 @@
         <div class="sub">
           {{ $booking->mode_label }}
           @if ($booking->availability) &middot; {{ $booking->availability->length_label }} @endif
+          @if ($booking->party_size > 1) &middot; for {{ $booking->party_label }} @endif
           @if ($booking->availability?->note) &middot; {{ $booking->availability->note }} @endif
         </div>
 

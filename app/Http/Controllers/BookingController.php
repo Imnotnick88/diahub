@@ -61,54 +61,135 @@ class BookingController extends Controller
         ]);
     }
 
-    /** Ask for a slot (FR12). */
+    /** The most slots one request may ask for at once. */
+    public const MAX_PICKS = 10;
+
+    /** Ask for one or more slots (FR12). Each slot becomes its own booking. */
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
 
         $validated = $request->validate([
-            'availability_id' => ['required', 'integer', 'exists:availabilities,id'],
+            'availability_ids' => ['required', 'array', 'min:1', 'max:'.self::MAX_PICKS],
+            'availability_ids.*' => ['integer', 'distinct', 'exists:availabilities,id'],
+            'party_size' => ['nullable', 'integer', 'min:1', 'max:'.Availability::MAX_CAPACITY],
             'mode' => ['required', Rule::in(TutorProfile::MODES)],
             'message' => ['nullable', 'string', 'max:500'],
         ], [
-            'availability_id.required' => 'Please choose a time slot from the calendar.',
-            'availability_id.exists' => 'That slot is no longer on the calendar. Please choose another.',
-            'mode.required' => 'Please say whether you want the lesson online or in person.',
+            'availability_ids.required' => 'Please choose at least one time slot from the calendar.',
+            'availability_ids.max' => 'Please choose up to '.self::MAX_PICKS.' slots at a time.',
+            'availability_ids.*.exists' => 'One of those slots is no longer on the calendar. Please choose again.',
+            'party_size.min' => 'At least 1 person must attend.',
+            'party_size.max' => 'A slot takes at most '.Availability::MAX_CAPACITY.' people.',
+            'mode.required' => 'Please say whether you want the lessons online or in person.',
             'mode.in' => 'Please choose online or in person.',
         ]);
 
-        $slot = Availability::query()
-            ->with('tutorProfile')
-            ->findOrFail($validated['availability_id']);
+        $party = (int) ($validated['party_size'] ?? 1);
 
+        $slots = Availability::query()
+            ->with('tutorProfile')
+            ->whereKey($validated['availability_ids'])
+            ->orderBy('starts_at')
+            ->get();
+
+        $made = [];
+        $problems = [];
+
+        foreach ($slots as $slot) {
+            $outcome = $this->bookOne($slot, $user, $validated['mode'], $validated['message'] ?? null, $party);
+
+            if ($outcome instanceof Booking) {
+                $made[] = $outcome;
+            } else {
+                $problems[] = $slot->when_label.': '.$outcome;
+            }
+        }
+
+        if ($made === []) {
+            return back()
+                ->withInput()
+                ->withErrors(['availability_ids' => implode(' ', $problems)]);
+        }
+
+        BookingAlerts::forget($user);
+
+        foreach ($made as $booking) {
+            BookingMailer::send($booking, 'requested');
+        }
+
+        $tutorName = $slots->first()?->tutorProfile?->display_name ?? 'the tutor';
+        $message = count($made) === 1
+            ? 'Your request for '.$made[0]->when_label.' has been sent to '.$tutorName.'.'
+            : 'Your requests for '.count($made).' slots have been sent to '.$tutorName.'.';
+
+        if ($party > 1) {
+            $message .= ' Each is for '.$party.' people.';
+        }
+
+        $message .= ' You will see the answers here.';
+
+        if ($problems !== []) {
+            $message .= ' Not sent: '.implode(' ', $problems);
+        }
+
+        return redirect()
+            ->route('bookings.index')
+            ->with('status', $message);
+    }
+
+    /**
+     * Book one slot, or say why it cannot be booked.
+     *
+     * @return Booking|string  the new booking, or the reason it was not made
+     */
+    private function bookOne(Availability $slot, User $user, string $mode, ?string $message, int $party): Booking|string
+    {
         $profile = $slot->tutorProfile;
 
         if ($profile === null) {
-            return back()->withErrors(['availability_id' => 'That slot no longer belongs to a tutor listing.']);
+            return 'that slot no longer belongs to a tutor listing.';
         }
 
         if ($profile->user_id === $user->id) {
-            return back()->withErrors(['availability_id' => 'That is your own slot. You cannot book a lesson with yourself.']);
+            return 'that is your own slot.';
         }
 
-        if (! $slot->allowsMode($validated['mode'])) {
-            return back()->withErrors(['mode' => 'That slot is not offered '.strtolower($slot->mode_label).'.']);
+        if (! $slot->allowsMode($mode)) {
+            return 'it is only offered '.strtolower($slot->mode_label).'.';
         }
 
         if ($slot->starts_at->lt(now()->addHours(self::NOTICE_HOURS))) {
-            return back()->withErrors(['availability_id' => 'That slot starts too soon to be booked. Please give the tutor at least '.self::NOTICE_HOURS.' hours notice.']);
+            return 'it starts too soon; tutors need at least '.self::NOTICE_HOURS.' hours notice.';
         }
 
         try {
-            $booking = DB::transaction(function () use ($slot, $profile, $user, $validated) {
+            return DB::transaction(function () use ($slot, $profile, $user, $mode, $message, $party) {
+                // The slot row is locked, so two students cannot both take the last places.
+                $locked = Availability::query()->whereKey($slot->id)->lockForUpdate()->first();
+                $locked->load('heldBy');
+
+                if ($locked->isHeldBy($user)) {
+                    return 'you have already asked for it.';
+                }
+
+                $left = $locked->seatsLeft();
+
+                if ($left < $party) {
+                    return $left === 0
+                        ? 'every place has been taken.'
+                        : 'only '.$left.' '.($left === 1 ? 'place is' : 'places are').' left, for '.$party.' people.';
+                }
+
                 $booking = new Booking([
-                    'availability_id' => $slot->id,
+                    'availability_id' => $locked->id,
                     'student_id' => $user->id,
                     'tutor_id' => $profile->user_id,
                     'status' => 'pending',
-                    'mode' => $validated['mode'],
-                    'message' => $validated['message'] ?? null,
-                    'held_slot' => $slot->id,
+                    'mode' => $mode,
+                    'party_size' => $party,
+                    'message' => $message,
+                    'held_slot' => $locked->seatKey($locked->nextHoldNumber()),
                 ]);
 
                 $booking->save();
@@ -116,19 +197,8 @@ class BookingController extends Controller
                 return $booking;
             });
         } catch (QueryException) {
-            // The unique index refused it, so somebody reached that slot first.
-            return back()
-                ->withInput()
-                ->withErrors(['availability_id' => 'Somebody booked that slot moments before you did. Please choose another time.']);
+            return 'somebody booked it moments before you did.';
         }
-
-        BookingAlerts::forget($user);
-        BookingMailer::send($booking, 'requested');
-
-        return redirect()
-            ->route('bookings.index')
-            ->with('status', 'Your request for '.$booking->when_label.' has been sent to '
-                .$profile->display_name.'. You will see the answer here.');
     }
 
     // The tutor's answer (FR13)

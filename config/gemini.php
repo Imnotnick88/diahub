@@ -25,6 +25,17 @@ return [
     // How many earlier messages are resent so the model follows the thread.
     'history_limit' => (int) env('GEMINI_HISTORY_LIMIT', 12),
 
+    // How much the model "thinks" before answering. Lower is faster; "low" keeps
+    // answers well inside the timeout. Leave empty to use the model's own default.
+    'thinking_level' => env('GEMINI_THINKING_LEVEL', 'low'),
+
+    // The longest the whole request may take across retries and fallback models, in seconds.
+    'total_seconds' => (int) env('GEMINI_TOTAL_SECONDS', 45),
+
+    // How long the colour recommendation waits for Gemini before DiaHub suggests
+    // a scheme from its own colour rules instead.
+    'colour_seconds' => (int) env('GEMINI_COLOUR_SECONDS', 20),
+
     'generation' => [
         'temperature' => 0.7,
         'maxOutputTokens' => 900,
