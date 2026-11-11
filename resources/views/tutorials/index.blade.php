@@ -77,6 +77,23 @@
   </div>
 </div>
 
+{{-- Personal Practice Plan: a four-week plan built from this library. --}}
+<div class="card card-tight mb-32 flex justify-between items-center gap-14" style="flex-wrap:wrap;">
+  <div>
+    <div class="eyebrow">Personal Practice Plan</div>
+    <p class="text-dim mt-8" style="font-size:13px; max-width:620px; line-height:1.7;">
+      Not sure where to start? Give your level, a goal such as "learn 2 diabolos"
+      and your weekly practice time, and the AI builds a four-week plan from the
+      tutorials on this page.
+    </p>
+  </div>
+  @auth
+    @include('partials._action', ['href' => route('tutorials.plans.index'), 'label' => 'Build my practice plan', 'class' => 'btn btn-primary btn-sm'])
+  @else
+    <a href="{{ route('login') }}" class="btn btn-ghost btn-sm">Sign in to build a plan</a>
+  @endauth
+</div>
+
 <div class="tabs mb-32">
   <a class="tab {{ $activeLevel === 'all' ? 'active' : '' }}" href="{{ route('tutorials.index', array_filter(['q' => $search])) }}">All levels</a>
   @foreach ($skillLevels as $level)

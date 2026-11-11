@@ -8,6 +8,7 @@ use App\Http\Controllers\ChatController;
 use App\Http\Controllers\ConfiguratorController;
 use App\Http\Controllers\DiaboloProfileController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\PracticePlanController;
 use App\Http\Controllers\PreviewController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RecordController;
@@ -46,6 +47,20 @@ Route::middleware('auth')->group(function () {
 // Tutorial Hub (FR06-FR07).
 Route::get('tutorials', [TutorialController::class, 'index'])->name('tutorials.index');
 
+// Personal Practice Plan: the AI builds a four-week plan from the library's own
+// tutorials. Registered before tutorials/{tutorial} so the address is not read as a tutorial.
+Route::middleware('auth')->prefix('tutorials/practice-plan')->name('tutorials.plans.')->group(function () {
+    Route::get('/', [PracticePlanController::class, 'index'])->name('index');
+    Route::post('generate', [PracticePlanController::class, 'generate'])
+        ->middleware('throttle:10,1')
+        ->name('generate');
+    Route::post('/', [PracticePlanController::class, 'store'])->name('store');
+    Route::delete('draft', [PracticePlanController::class, 'discard'])->name('discard');
+    Route::get('{plan}', [PracticePlanController::class, 'show'])->whereNumber('plan')->name('show');
+    Route::patch('{plan}/progress', [PracticePlanController::class, 'toggle'])->whereNumber('plan')->name('progress');
+    Route::delete('{plan}', [PracticePlanController::class, 'destroy'])->whereNumber('plan')->name('destroy');
+});
+
 Route::middleware(['auth', EnsureRole::class.':admin'])->group(function () {
     Route::get('tutorials/create', [TutorialController::class, 'create'])->name('tutorials.create');
     Route::post('tutorials', [TutorialController::class, 'store'])->name('tutorials.store');
@@ -79,6 +94,11 @@ Route::middleware('auth')->group(function () {
 
 // Siteswap Simulator (FR08, FR09).
 Route::get('siteswap', [SimulatorController::class, 'index'])->name('simulator.index');
+
+// AI Pattern Coach in the simulator: members only, as every question costs a Gemini call.
+Route::post('siteswap/coach', [SimulatorController::class, 'coach'])
+    ->middleware(['auth', 'throttle:20,1'])
+    ->name('simulator.coach');
 
 // AI Chatbot (FR14-FR16).
 Route::middleware('auth')->group(function () {

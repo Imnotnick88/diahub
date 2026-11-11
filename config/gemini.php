@@ -36,6 +36,14 @@ return [
     // a scheme from its own colour rules instead.
     'colour_seconds' => (int) env('GEMINI_COLOUR_SECONDS', 20),
 
+    // How long the Pattern Coach in the simulator waits for Gemini before DiaHub
+    // builds valid patterns from its own siteswap rules instead.
+    'coach_seconds' => (int) env('GEMINI_COACH_SECONDS', 25),
+
+    // How long the Personal Practice Plan waits for Gemini before DiaHub builds the
+    // plan from the library itself instead.
+    'plan_seconds' => (int) env('GEMINI_PLAN_SECONDS', 35),
+
     'generation' => [
         'temperature' => 0.7,
         'maxOutputTokens' => 900,

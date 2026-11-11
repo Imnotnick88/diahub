@@ -92,6 +92,40 @@
                   letter-spacing:.06em; text-align:left; padding-bottom:8px; }
   .beat-table td{ padding:5px 0; border-top:1px solid var(--line); }
 
+  /* AI Pattern Coach. */
+  .coach-card{ border-color:var(--line-strong); }
+  .coach-card textarea{ resize:vertical; min-height:64px; font-size:13px; line-height:1.5; }
+  .coach-chips{ display:flex; flex-wrap:wrap; gap:6px; }
+  .coach-chip{ font-size:11.5px; padding:6px 11px; border-radius:999px; cursor:pointer;
+               border:1px solid var(--line); background:transparent; color:var(--white-dim); }
+  .coach-chip:hover:not([disabled]){ color:var(--white); border-color:var(--line-strong); }
+  .coach-chip[disabled]{ cursor:default; opacity:.5; }
+  .coach-out{ margin-top:14px; padding:12px 14px; border-left:2px solid var(--success);
+              font-size:12.5px; line-height:1.65; color:var(--white-dim); white-space:pre-line; }
+  .coach-out.is-bad{ border-left-color:var(--danger); color:var(--danger); }
+  .coach-source{ display:block; margin-top:8px; font-family:var(--font-mono); font-size:10.5px;
+                 color:var(--white-faint); white-space:normal; }
+  .coach-item{ padding:12px 0; border-bottom:1px solid var(--line); }
+  .coach-item:last-child{ border-bottom:none; }
+  .coach-item .top{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .coach-item .p{ font-family:var(--font-mono); font-size:15px; letter-spacing:.08em; color:var(--white);
+                  overflow-wrap:anywhere; }
+  .coach-item .n{ font-size:12.5px; color:var(--white); margin-top:4px; }
+  .coach-item .w{ font-size:12px; color:var(--white-dim); margin-top:3px; line-height:1.55; }
+  .coach-item .m{ font-family:var(--font-mono); font-size:10.5px; color:var(--white-faint); margin-top:4px; }
+  .coach-item .ok{ color:var(--success); }
+  .coach-item .p .edge{ color:var(--white-faint); }
+  .coach-item .p .gap{ display:inline-block; width:6px; }
+  .coach-pager{ display:flex; align-items:center; justify-content:space-between; gap:8px;
+                 margin-top:10px; padding-top:12px; border-top:1px solid var(--line); }
+  .coach-pager .btn{ min-width:96px; justify-content:center; }
+  .coach-pager .btn[hidden]{ display:inline-flex !important; visibility:hidden; }
+  .coach-page{ font-family:var(--font-mono); font-size:11px; color:var(--white-faint); text-align:center; }
+  .coach-more-note{ margin-top:8px; font-size:11.5px; line-height:1.55; color:var(--white-dim); }
+  .coach-more-note.is-bad{ color:var(--danger); }
+  .coach-item .steps{ font-family:var(--font-mono); font-size:10.5px; color:var(--white-dim); margin-top:4px; }
+  .coach-item.is-current .p{ color:var(--success); }
+
   @media(max-width:1100px){ .sim-main, .sim-side{ grid-column:span 12 !important; } }
 </style>
 @endpush
@@ -249,6 +283,54 @@
   </div>
 
   <div class="flex-col gap-20 sim-side" style="grid-column:span 4;">
+
+    {{-- AI Pattern Coach: Gemini suggests, DiaHub's siteswap rules check every pattern. --}}
+    <div class="card coach-card" id="coach">
+      <div class="flex items-center gap-10 mb-16">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>
+        <div class="eyebrow" style="margin:0;">AI Pattern Coach</div>
+      </div>
+      <p class="text-dim" style="font-size:12.5px; line-height:1.7;">
+        Ask for a pattern in your own words, or ask what the one on screen means.
+      </p>
+
+      @auth
+        <form class="mt-14" id="coach-form" autocomplete="off">
+          <div class="field" style="margin:0;">
+            <label for="coach-question">What would you like?</label>
+            <textarea id="coach-question" rows="2" maxlength="300"
+                      placeholder="e.g. a long pattern for 4 diabolos"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block mt-8" id="coach-go">
+            <span data-label>Ask the coach</span>
+          </button>
+        </form>
+
+        <div class="coach-chips mt-12">
+          @foreach ($coachExamples as $example)
+            <button type="button" class="coach-chip" data-ask="{{ $example }}">{{ $example }}</button>
+          @endforeach
+        </div>
+
+        <div class="coach-out" id="coach-out" role="status" aria-live="polite" hidden></div>
+        <div id="coach-list"></div>
+        <div class="coach-pager" id="coach-pager" hidden>
+          <button type="button" class="btn btn-ghost btn-sm" id="coach-prev">&lsaquo; Previous</button>
+          <span class="coach-page" id="coach-page" aria-live="polite"></span>
+          <button type="button" class="btn btn-ghost btn-sm" id="coach-next"><span data-label>Next &rsaquo;</span></button>
+        </div>
+        <p class="coach-more-note" id="coach-more-note" role="status" aria-live="polite" hidden></p>
+      @else
+        <a href="{{ route('login') }}" class="btn btn-ghost btn-block mt-14">Sign in to ask the coach</a>
+      @endauth
+
+      <p class="text-faint mt-14" style="font-size:11px; line-height:1.6;">
+        Every pattern is given as a routine that starts and finishes on the
+        basic cascade (4 for four diabolos), with the throws in and out worked
+        out for you. Each one is checked against the two siteswap rules before
+        it is shown, so only patterns that really work reach the simulator.
+      </p>
+    </div>
 
     <div class="card">
       <div class="eyebrow">Patterns to try</div>
@@ -1161,4 +1243,333 @@
 })();
 </script>
 @endif
+
+@auth
+<script>
+// AI Pattern Coach: asks the server, then lists the patterns that passed DiaHub's check.
+(function () {
+  var form = document.getElementById('coach-form');
+  if (!form) { return; }
+
+  var COACH_URL = @json(route('simulator.coach'));
+  var CURRENT = @json($input);
+  var STORE_KEY = 'diahub.patternCoach';
+
+  var question = document.getElementById('coach-question');
+  var button = document.getElementById('coach-go');
+  var label = button.querySelector('[data-label]');
+  var out = document.getElementById('coach-out');
+  var list = document.getElementById('coach-list');
+  var chips = Array.prototype.slice.call(document.querySelectorAll('.coach-chip'));
+  var pager = document.getElementById('coach-pager');
+  var prev = document.getElementById('coach-prev');
+  var next = document.getElementById('coach-next');
+  var nextLabel = next.querySelector('[data-label]');
+  var pageLabel = document.getElementById('coach-page');
+  var moreNote = document.getElementById('coach-more-note');
+  var MAX_SHOWN = @json(\App\Services\PatternCoach::MAX_SHOWN);
+  var busy = false;
+
+  // The question being answered, one page per answer (3 patterns each), the page
+  // on show, and whether the coach has run out of new patterns.
+  var state = null;
+
+  function setBusy(on, which) {
+    busy = on;
+    button.disabled = on;
+    prev.disabled = on || !state || state.page === 0;
+    next.disabled = on;
+    label.textContent = on && which !== 'more' ? 'Thinking…' : 'Ask the coach';
+    if (on && which === 'more') { nextLabel.textContent = 'Finding more…'; }
+    else { updatePager(); }
+    chips.forEach(function (chip) { chip.disabled = on; });
+  }
+
+  function note(text, bad) {
+    moreNote.hidden = !text;
+    moreNote.textContent = text || '';
+    moreNote.classList.toggle('is-bad', !!bad);
+  }
+
+  function say(text, bad, source) {
+    out.hidden = false;
+    out.textContent = text;
+    out.classList.toggle('is-bad', !!bad);
+
+    if (source) {
+      var note = document.createElement('span');
+      note.className = 'coach-source';
+      note.textContent = source;
+      out.appendChild(note);
+    }
+  }
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) { node.className = cls; }
+    if (text !== undefined) { node.textContent = text; }
+    return node;
+  }
+
+  /** Swap a pattern into the simulator, keeping zoom, mode and colour. */
+  function watch(pattern) {
+    var main = document.getElementById('pattern');
+    if (main && main.form) {
+      main.value = pattern;
+      main.form.submit();
+      return;
+    }
+    window.location.href = COACH_URL.replace(/\/coach$/, '') + '?pattern=' + encodeURIComponent(pattern);
+  }
+
+  /** The routine, with the start and the throws in and out shown fainter than the pattern. */
+  function spelled(item) {
+    var box = el('span', 'p');
+    if (!item.core) { box.textContent = item.pattern; return box; }
+
+    function part(text, cls) {
+      if (!text) { return; }
+      if (box.childNodes.length) { box.appendChild(el('span', 'gap')); }
+      box.appendChild(el('span', cls, text));
+    }
+
+    part(item.start + item.entry, 'edge');
+    part(item.body, '');
+    part(item.exit + item.end, 'edge');
+    return box;
+  }
+
+  /** "Start on 4 · in 5 · 6262 · out 52 · finish on 4" */
+  function steps(item) {
+    var base = String(item.diabolos);
+    var parts = ['Start on ' + base];
+    if (item.entry) { parts.push('in ' + item.entry); }
+    parts.push(item.repeats > 1 ? item.core + ' × ' + item.repeats : item.core);
+    if (item.exit) { parts.push('out ' + item.exit); }
+    parts.push('finish on ' + base);
+    return parts.join(' · ');
+  }
+
+  function sourceLine(data) {
+    var line = data.source === 'gemini'
+      ? 'Suggested by Gemini (' + data.model + ')'
+      : 'Built by DiaHub\'s own siteswap rules';
+    if (data.patterns && data.patterns.length) { line += ' · every pattern checked'; }
+    if (data.rejected > 0) {
+      line += ' · ' + data.rejected + ' AI ' + (data.rejected === 1 ? 'suggestion' : 'suggestions')
+        + ' failed the check and ' + (data.rejected === 1 ? 'was' : 'were') + ' hidden';
+    }
+    return line;
+  }
+
+  /** Every pattern shown so far for this question, so "More" can skip them. */
+  function shownPatterns() {
+    var all = [];
+    if (!state) { return all; }
+    state.pages.forEach(function (page) {
+      (page.patterns || []).forEach(function (item) { all.push(item.core || item.pattern); });
+    });
+    return all;
+  }
+
+  function pageHasPatterns(page) {
+    return !!(page && page.patterns && page.patterns.length);
+  }
+
+  /** On the last page, "Next" asks the coach for 3 more, until it runs out. */
+  function canAskMore() {
+    return !!state && !state.done && pageHasPatterns(state.pages[0])
+      && shownPatterns().length < MAX_SHOWN;
+  }
+
+  function updatePager() {
+    if (!state || !pageHasPatterns(state.pages[0])) { pager.hidden = true; return; }
+
+    var last = state.pages.length - 1;
+    var onLast = state.page === last;
+
+    pager.hidden = false;
+    pageLabel.textContent = 'Page ' + (state.page + 1) + ' of ' + state.pages.length;
+    prev.hidden = state.page === 0;
+    prev.disabled = busy || state.page === 0;
+    next.hidden = onLast && !canAskMore();
+    next.disabled = busy;
+    nextLabel.textContent = onLast ? 'More ›' : 'Next ›';
+  }
+
+  /** Show one page: its answer, then its patterns. */
+  function showPage(index) {
+    state.page = Math.max(0, Math.min(index, state.pages.length - 1));
+    var page = state.pages[state.page];
+
+    say(page.reply, false, sourceLine(page));
+    list.innerHTML = '';
+    addItems(page.patterns);
+    updatePager();
+    remember();
+  }
+
+  function addItems(items) {
+    (items || []).forEach(function (item) {
+      var row = el('div', 'coach-item' + (item.pattern === CURRENT ? ' is-current' : ''));
+      var top = el('div', 'top');
+      top.appendChild(spelled(item));
+
+      var go = el('button', 'btn btn-ghost btn-sm', item.pattern === CURRENT ? 'On screen' : 'Watch it');
+      go.type = 'button';
+      go.disabled = item.pattern === CURRENT;
+      go.addEventListener('click', function () { watch(item.pattern); });
+      top.appendChild(go);
+
+      row.appendChild(top);
+      row.appendChild(el('div', 'n', item.name));
+      if (item.why) { row.appendChild(el('div', 'w', item.why)); }
+
+      if (item.core) { row.appendChild(el('div', 'steps', steps(item))); }
+
+      var meta = el('div', 'm', item.summary + ' · ' + (item.period ? item.period + ' beats from start to finish · ' : ''));
+      meta.appendChild(el('span', 'ok', 'checked'));
+      row.appendChild(meta);
+
+      list.appendChild(row);
+    });
+  }
+
+  function remember() {
+    try { sessionStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  /** Send a request to the coach, then hand the answer to done(). */
+  function post(body, done, failed) {
+    fetch(COACH_URL, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+      },
+      body: JSON.stringify(body)
+    })
+      .then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          return { status: response.status, data: data };
+        });
+      })
+      .then(function (result) {
+        if (result.status === 200) { done(result.data); return; }
+
+        var message = 'The coach could not answer. Please try again.';
+        if (result.status === 419) { message = 'Your session has expired. Please refresh the page and try again.'; }
+        else if (result.status === 429) { message = 'That is a lot of questions in a minute. Please wait a moment and try again.'; }
+        else if (result.status === 401) { message = 'Please sign in again to use the coach.'; }
+        else if (result.data && result.data.errors) {
+          var first = Object.keys(result.data.errors)[0];
+          if (first) { message = result.data.errors[first][0]; }
+        }
+        failed(message);
+      })
+      .catch(function () {
+        failed('The coach could not be reached. Check the server is running and try again.');
+      })
+      .then(function () { setBusy(false); });
+  }
+
+  function ask(text) {
+    text = String(text || '').trim();
+    if (busy) { return; }
+    if (text.length < 2) {
+      say('Type what you would like first, for example "a long pattern for 4 diabolos".', true);
+      return;
+    }
+
+    state = null;
+    setBusy(true, 'ask');
+    say('The coach is working on it. Each pattern is checked before it is shown…', false);
+    list.innerHTML = '';
+    pager.hidden = true;
+    note('');
+
+    post({ question: text, current: CURRENT }, function (data) {
+      state = { asked: text, pages: [data], page: 0, done: false };
+      showPage(0);
+    }, function (message) {
+      say(message, true);
+    });
+  }
+
+  /** Ask the same question again for a new page, skipping every pattern already shown. */
+  function askMore() {
+    if (busy || !canAskMore()) { return; }
+
+    setBusy(true, 'more');
+    note('');
+
+    post({ question: state.asked, current: CURRENT, exclude: shownPatterns() }, function (data) {
+      if (!pageHasPatterns(data)) {
+        state.done = true;
+        note(data.reply || 'There are no more new patterns for this request.', false);
+        updatePager();
+        remember();
+        return;
+      }
+
+      state.pages.push(data);
+      showPage(state.pages.length - 1);
+
+      if (!canAskMore() && shownPatterns().length >= MAX_SHOWN) {
+        note('That is ' + MAX_SHOWN + ' patterns for this request. Ask a new question to see different ones.', false);
+      }
+    }, function (message) {
+      note(message, true);
+    });
+  }
+
+  prev.addEventListener('click', function () {
+    if (!busy && state && state.page > 0) { note(''); showPage(state.page - 1); }
+  });
+
+  next.addEventListener('click', function () {
+    if (busy || !state) { return; }
+    if (state.page < state.pages.length - 1) { showPage(state.page + 1); return; }
+    askMore();
+  });
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    ask(question.value);
+  });
+
+  // Enter sends, Shift + Enter starts a new line.
+  question.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      ask(question.value);
+    }
+  });
+
+  chips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      question.value = chip.getAttribute('data-ask');
+      ask(question.value);
+    });
+  });
+
+  // Bring back the pages after "Watch it" reloads the page.
+  try {
+    var saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || 'null');
+    if (saved && saved.pages && saved.pages.length) {
+      state = { asked: saved.asked || '', pages: saved.pages, page: saved.page || 0, done: !!saved.done };
+    } else if (saved && saved.data) {
+      // Saved by the earlier version of this page.
+      state = { asked: saved.asked || '', pages: [saved.data].concat(saved.more || []), page: 0, done: false };
+    }
+    if (state) {
+      question.value = state.asked;
+      showPage(state.page);
+    }
+  } catch (e) { state = null; }
+})();
+</script>
+@endauth
 @endpush

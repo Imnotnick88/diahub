@@ -5,6 +5,7 @@
 @section('topbar-title', 'Dashboard')
 
 @push('styles')
+@include('practice-plans._styles')
 <style>
   .stat-link{ display:block; }
   .stat-link:hover{ border-color:var(--line-strong); }
@@ -113,6 +114,79 @@
     @endif
   @endforeach
 </div>
+
+{{-- Personal Practice Plan: this week's sessions from the newest saved plan. --}}
+@if ($viewRole !== 'admin')
+  <div class="card mb-32">
+    <div class="flex justify-between items-center mb-24" style="flex-wrap:wrap; gap:10px;">
+      <h3 class="display-3">My practice plan</h3>
+      <a href="{{ route('tutorials.plans.index') }}" class="btn-text mono" style="font-size:11.5px;">
+        {{ $myPlan ? 'All plans' : 'Build a plan' }} &rarr;
+      </a>
+    </div>
+
+    @if ($myPlan === null)
+      <div class="flex justify-between items-center gap-14" style="flex-wrap:wrap;">
+        <p class="text-dim" style="font-size:13px; line-height:1.7; max-width:620px;">
+          Tell DiaHub your level, a goal such as "learn 2 diabolos" and how much
+          time you have each week, and the AI builds a four-week plan from the
+          tutorials in the library. Saved plans are followed from here.
+        </p>
+        @include('partials._action', ['href' => route('tutorials.plans.index'), 'label' => 'Build my plan', 'class' => 'btn btn-primary btn-sm'])
+      </div>
+    @else
+      <div class="grid grid-12 gap-20 dash-grid">
+        <div style="grid-column:span 4;">
+          <a href="{{ route('tutorials.plans.show', $myPlan) }}" style="font-size:15px; font-weight:500; text-decoration:underline; text-underline-offset:3px;">{{ $myPlan->title }}</a>
+          <div class="text-faint mono mt-8" style="font-size:11px;">
+            {{ $myPlan->level_label }} &middot; {{ $myPlan->time_label }}
+          </div>
+          <div class="flex items-center gap-10 mt-16">
+            <div class="plan-bar" style="flex:1;"><span style="width:{{ $myPlan->progressPercent() }}%;"></span></div>
+            <span class="mono" style="font-size:12px;">{{ $myPlan->progressPercent() }}%</span>
+          </div>
+          <p class="text-dim mt-8" style="font-size:12.5px;">
+            {{ $myPlan->doneCount() }} of {{ $myPlan->totalSessions() }} sessions done
+            &middot; {{ $myPlan->isFinished() ? 'finished' : 'week '.$myPlan->currentWeek().' of 4' }}
+          </p>
+        </div>
+
+        <div style="grid-column:span 8;">
+          @php($upNext = $myPlan->nextSessions(3))
+          @if ($upNext === [])
+            <p class="text-dim" style="font-size:13px; line-height:1.7;">
+              Every session in this plan has been ticked off. Build a new plan
+              to keep progressing.
+            </p>
+          @else
+            <div class="eyebrow mb-8" style="font-size:10.5px;">Up next</div>
+            @foreach ($upNext as $session)
+              @php($tutorial = $myPlanTutorials[$session['tutorial_id']] ?? null)
+              <div class="plan-session">
+                <div class="plan-thumb" style="width:84px;">
+                  @if ($tutorial?->thumbnail_url)
+                    <img src="{{ $tutorial->thumbnail_url }}" alt="" loading="lazy">
+                  @else
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 9l6 3-6 3z"/></svg>
+                  @endif
+                </div>
+                <div style="flex:1; min-width:0;">
+                  @if ($tutorial)
+                    <a class="t" href="{{ route('tutorials.show', $tutorial) }}" style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $tutorial->title }}</a>
+                  @else
+                    <span class="t">{{ $session['title'] }}</span>
+                  @endif
+                  <div class="task" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $session['task'] }}</div>
+                  <div class="m">Week {{ $session['week'] }} &middot; {{ $session['minutes'] }} min</div>
+                </div>
+              </div>
+            @endforeach
+          @endif
+        </div>
+      </div>
+    @endif
+  </div>
+@endif
 
 {{-- Your progress: records with leaderboard rank, and the next tutor session. --}}
 @if ($myRecords !== null)

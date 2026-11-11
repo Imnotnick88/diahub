@@ -37,6 +37,11 @@ class FieldLabels
         'contributor_name' => 'Contributor name',
         'contributor_country' => 'Contributor country',
 
+        // Personal Practice Plan.
+        'level' => 'Your level',
+        'goal' => 'Goal',
+        'hours_per_week' => 'Practice time per week',
+
         // Tutor Scheduling.
         'bio' => 'About your teaching',
         'years_teaching' => 'Years teaching',

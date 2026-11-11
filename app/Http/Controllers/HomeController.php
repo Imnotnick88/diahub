@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Models\PracticePlan;
 use App\Models\Record;
 use App\Models\Tutorial;
 use App\Models\TutorApplication;
@@ -140,6 +141,11 @@ class HomeController extends Controller
             ->take(5)
             ->get();
 
+        // The newest saved Personal Practice Plan, followed on the dashboard.
+        $myPlan = $viewRole === 'admin'
+            ? null
+            : PracticePlan::query()->ownedBy($user)->newestFirst()->first();
+
         return view('home.dashboard', [
             'user' => $user,
             'viewRole' => $viewRole,
@@ -163,6 +169,9 @@ class HomeController extends Controller
             'myRecords' => $viewRole === 'admin' ? null : $this->recordsWithRankFor($user),
             'pendingRecordCount' => Record::query()->where('user_id', $user->id)->pending()->count(),
             'nextBooking' => $viewRole === 'admin' ? null : $this->nextBookingFor($user),
+            // The newest saved Personal Practice Plan, followed from here.
+            'myPlan' => $myPlan,
+            'myPlanTutorials' => $myPlan?->tutorials() ?? collect(),
         ]);
     }
 

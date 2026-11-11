@@ -6,7 +6,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Role-based access control for protected routes (NFR05). */
+
 class EnsureRole
 {
     /**
