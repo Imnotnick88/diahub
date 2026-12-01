@@ -16,7 +16,10 @@ class SimulatorController extends Controller
     /** The simulator, showing whichever pattern was asked for. */
     public function index(Request $request): View|JsonResponse
     {
-        $requested = trim((string) $request->query('pattern', PatternLibrary::default()));
+        // The default only when no pattern was sent; an empty one is reported.
+        $requested = $request->query->has('pattern')
+            ? trim((string) $request->query('pattern'))
+            : PatternLibrary::default();
 
         $pattern = null;
         $problem = null;
@@ -62,10 +65,7 @@ class SimulatorController extends Controller
         'Something harder than this',
     ];
 
-    /**
-     * Ask the AI Pattern Coach. Every pattern it returns has already passed
-     * DiaHub's siteswap rules, so the page can load it straight into the animation.
-     */
+    /** Ask the AI Pattern Coach. */
     public function coach(Request $request, PatternCoach $coach): JsonResponse
     {
         $validated = $request->validate([

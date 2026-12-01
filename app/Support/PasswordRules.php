@@ -2,10 +2,7 @@
 
 namespace App\Support;
 
-/**
- * DiaHub's password rules, kept in step with the Firebase password policy
- * and the checklist on the registration page.
- */
+/** DiaHub's password rules, matching the Firebase password policy. */
 class PasswordRules
 {
     public const MIN_LENGTH = 8;
@@ -13,11 +10,7 @@ class PasswordRules
     /** The symbols Firebase counts as non-alphanumeric. */
     public const SYMBOLS = '^$*.[]{}()?"!@#%&/\\,><\':;|_~`';
 
-    /**
-     * The rules a password still breaks, in plain words (empty when it passes).
-     *
-     * @return list<string>
-     */
+    /** The rules a password still breaks, in plain words (empty when it passes). */
     public static function problems(string $password): array
     {
         $problems = [];

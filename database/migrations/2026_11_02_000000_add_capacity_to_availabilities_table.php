@@ -5,12 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Lets one slot take more than one student (a group lesson).
- *
- * A booking's held_slot becomes "slot id x 100 + place number", so the unique
- * index still stops two students taking the same place at the same moment.
- */
+/** Lets one slot take more than one student (a group lesson). */
 return new class extends Migration
 {
     public function up(): void

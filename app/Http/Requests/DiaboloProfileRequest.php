@@ -17,7 +17,6 @@ class DiaboloProfileRequest extends FormRequest
         return true;
     }
 
-    /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
         return [
@@ -46,7 +45,6 @@ class DiaboloProfileRequest extends FormRequest
         ];
     }
 
-    /** @return array<string, string> */
     public function messages(): array
     {
         return [
@@ -68,11 +66,7 @@ class DiaboloProfileRequest extends FormRequest
         ];
     }
 
-    /**
-     * Friendly field names for default messages.
-     *
-     * @return array<string, string>
-     */
+    /** Friendly field names for default messages. */
     public function attributes(): array
     {
         return FieldLabels::forAll(array_keys($this->rules()));

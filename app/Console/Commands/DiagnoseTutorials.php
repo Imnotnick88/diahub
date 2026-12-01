@@ -13,11 +13,7 @@ class DiagnoseTutorials extends Command
 
     protected $description = 'Report what is in the tutorials table and why levels were chosen';
 
-    /**
-     * Terms worth counting, to see which vocabulary this channel uses.
-     *
-     * @var list<string>
-     */
+    /** Terms worth counting, to see which vocabulary this channel uses. */
     private const PROBES = [
         '單鈴', '单铃', '雙鈴', '双铃', '三鈴', '三铃',
         '直立鈴', '直立铃', '直立',

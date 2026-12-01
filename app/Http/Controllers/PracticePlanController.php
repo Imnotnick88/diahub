@@ -13,11 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-/**
- * The Personal Practice Plan, inside the Tutorial Hub. The AI builds a four-week
- * plan from the library's own tutorials, the person may save it, and the saved plan
- * is followed on the dashboard.
- */
+/** The Personal Practice Plan, inside the Tutorial Hub. */
 class PracticePlanController extends Controller
 {
     /** Where an unsaved plan is kept between building it and saving it. */
@@ -166,13 +162,7 @@ class PracticePlanController extends Controller
             ->with('status', '"'.$title.'" has been deleted.');
     }
 
-    /**
-     * The library tutorials a plan links to, by id. A tutorial removed since the plan
-     * was built is simply missing, and the page says so.
-     *
-     * @param  list<array{sessions:list<array{tutorial_id:int}>}>  $weeks
-     * @return \Illuminate\Support\Collection<int, Tutorial>
-     */
+    /** The library tutorials a plan links to, by id. */
     private static function tutorialsFor(array $weeks): \Illuminate\Support\Collection
     {
         $ids = [];

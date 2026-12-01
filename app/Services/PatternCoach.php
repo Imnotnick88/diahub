@@ -46,15 +46,7 @@ class PatternCoach
     {
     }
 
-    /**
-     * Answer one request from the coach box.
-     *
-     * @return array{
-     *     reply:string,
-     *     patterns:list<array{pattern:string, name:string, why:string, diabolos:int, period:int, tallest:int, summary:string}>,
-     *     source:string, model:string, latency_ms:int, rejected:int
-     * }
-     */
+    /** Answer one request from the coach box. */
     public function ask(string $question, ?string $current = null, array $exclude = []): array
     {
         $startedAt = microtime(true);
@@ -127,28 +119,26 @@ class PatternCoach
 
     // Understanding the request
 
-    /**
-     * What the request asks for, read by DiaHub so that Gemini's answer can be checked.
-     *
-     * @return array{diabolos:?int, tooMany:?int, long:bool, short:bool, easier:bool, harder:bool, explain:bool, wantsPattern:bool, named:?string, repeats:int}
-     */
+    /** What the request asks for, read by DiaHub. */
     public static function readWish(string $question, ?string $current = null): array
     {
         $text = mb_strtolower($question);
 
-        $diabolos = null;
         $tooMany = null;
         $words = implode('|', array_keys(self::NUMBER_WORDS));
 
-        if (preg_match('/\b(\d{1,2}|'.$words.')\s*-?\s*(?:diabolos?|dias?)\b/u', $text, $match)) {
-            $count = ctype_digit($match[1]) ? (int) $match[1] : self::NUMBER_WORDS[$match[1]];
+        // Every number of diabolos asked for, as in "4 diabolos and 5 diabolos".
+        $counts = self::diabolosIn($question);
+        if (preg_match_all('/\b(\d{1,2}|'.$words.')\s*-?\s*(?:diabolos?|dias?)\b/u', $text, $matches)) {
+            foreach ($matches[1] as $found) {
+                $count = ctype_digit($found) ? (int) $found : self::NUMBER_WORDS[$found];
 
-            if ($count > self::MAX_DIABOLOS) {
-                $tooMany = $count;
-            } elseif ($count >= 1) {
-                $diabolos = $count;
+                if ($count > self::MAX_DIABOLOS) {
+                    $tooMany ??= $count;
+                }
             }
         }
+        $diabolos = $counts[0] ?? null;
 
         $has = static fn (string $pattern): bool => (bool) preg_match($pattern, $text);
 
@@ -158,9 +148,10 @@ class PatternCoach
 
         if ($named !== null && $tooMany === null) {
             $diabolos = SiteswapPattern::parse($named)->diabolos;
+            $counts = [$diabolos];
 
             if ($diabolos > self::MAX_DIABOLOS) {
-                [$tooMany, $diabolos] = [$diabolos, null];
+                [$tooMany, $diabolos, $counts] = [$diabolos, null, []];
             }
         }
 
@@ -188,9 +179,10 @@ class PatternCoach
         // Easier or harder without a number keeps the diabolos on screen.
         if ($diabolos === null && ($easier || $harder) && $current !== null && SiteswapPattern::isValid($current)) {
             $diabolos = SiteswapPattern::parse($current)->diabolos;
+            $counts = [$diabolos];
         }
 
-        return compact('diabolos', 'tooMany', 'long', 'short', 'easier', 'harder', 'explain', 'wantsPattern', 'named', 'repeats');
+        return compact('diabolos', 'counts', 'tooMany', 'long', 'short', 'easier', 'harder', 'explain', 'wantsPattern', 'named', 'repeats');
     }
 
     // Asking Gemini
@@ -205,7 +197,7 @@ class PatternCoach
             ],
             'patterns' => [
                 'type' => 'array',
-                'description' => 'Up to three suggested patterns, or none when no pattern was asked for',
+                'description' => 'Up to three suggested patterns for each number of diabolos asked for, or none when no pattern was asked for',
                 'items' => [
                     'type' => 'object',
                     'properties' => [
@@ -220,11 +212,6 @@ class PatternCoach
         'required' => ['reply', 'patterns'],
     ];
 
-    /**
-     * @param  array{diabolos:?int, tooMany:?int, long:bool, short:bool, easier:bool, harder:bool, explain:bool, wantsPattern:bool, named:?string, repeats:int}  $wish
-     * @return array{text:string, latency_ms:int, model:string}
-     * @throws GeminiException
-     */
     private function askGemini(string $question, ?string $current, array $wish): array
     {
         return $this->gemini->complete(
@@ -250,7 +237,8 @@ class PatternCoach
         You are the Pattern Coach inside DiaHub's Siteswap Simulator. You help
         diabolo players find, understand and progress through siteswap
         patterns. You answer with a short reply and, when asked, up to three
-        patterns that the simulator will animate.
+        patterns that the simulator will animate. When the person asks about
+        more than one number of diabolos, give up to three for each number.
 
         HOW A PATTERN IS WRITTEN
         One character per throw, with nothing between them: 0 to 9, then a for
@@ -303,11 +291,7 @@ class PatternCoach
         PROMPT;
     }
 
-    /**
-     * The request itself, with what DiaHub understood from it.
-     *
-     * @param  array{diabolos:?int, tooMany:?int, long:bool, short:bool, easier:bool, harder:bool, explain:bool, wantsPattern:bool, named:?string, repeats:int}  $wish
-     */
+    /** The request itself, with what DiaHub understood from it. */
     private function prompt(string $question, ?string $current, array $wish): string
     {
         $lines = ['What the person asked: '.trim($question)];
@@ -317,7 +301,10 @@ class PatternCoach
             ? 'No pattern is on screen.'
             : 'Pattern on screen now: '.$onScreen;
 
-        if ($wish['diabolos'] !== null) {
+        if (count($wish['counts']) > 1) {
+            $lines[] = 'The person wants patterns for '.implode(' and ', $wish['counts']).' diabolos. '
+                .'Suggest up to three patterns for EACH of these numbers. Every pattern must use exactly one of them.';
+        } elseif ($wish['diabolos'] !== null) {
             $lines[] = 'Every pattern must use exactly '.$wish['diabolos'].' '
                 .($wish['diabolos'] === 1 ? 'diabolo' : 'diabolos').'.';
         }
@@ -350,7 +337,8 @@ class PatternCoach
         if ($this->exclude !== []) {
             $lines[] = 'The person asked for MORE patterns. They have already seen these, so do not suggest them again, '
                 .'or the same pattern started on a different beat: '.implode(', ', $this->exclude).'. '
-                .'Suggest three different ones, and keep the reply to one or two sentences.';
+                .(count($wish['counts']) > 1 ? 'Suggest three different ones for each number of diabolos' : 'Suggest three different ones')
+                .', and keep the reply to one or two sentences.';
         }
 
         if (! $wish['wantsPattern']) {
@@ -384,12 +372,7 @@ class PatternCoach
 
     // Checking what came back
 
-    /**
-     * Keep only the patterns that pass DiaHub's rules and match the request.
-     *
-     * @param  array{diabolos:?int, tooMany:?int, long:bool, short:bool, easier:bool, harder:bool, explain:bool, wantsPattern:bool, named:?string, repeats:int}  $wish
-     * @return array{0:string, 1:list<array{pattern:string, name:string, why:string, diabolos:int, period:int, tallest:int, summary:string}>, 2:int}
-     */
+    /** Keep only the patterns that pass DiaHub's rules and match the request. */
     public function readAnswer(string $text, array $wish, ?string $current = null): array
     {
         $decoded = json_decode($text, true);
@@ -406,7 +389,11 @@ class PatternCoach
         $rejected = 0;
         $currentKey = self::rotationKey(self::clean((string) $current));
 
-        foreach (array_slice((array) ($decoded['patterns'] ?? []), 0, 6) as $item) {
+        // Three patterns, or three for each number of diabolos when several were asked for.
+        $groups = max(1, count($wish['counts']));
+        $perCount = [];
+
+        foreach (array_slice((array) ($decoded['patterns'] ?? []), 0, 6 * $groups) as $item) {
             if (! is_array($item)) {
                 $rejected++;
 
@@ -428,6 +415,10 @@ class PatternCoach
                 continue;
             }
 
+            if ($groups > 1 && ($perCount[$checked->diabolos] ?? 0) >= self::MAX_SUGGESTIONS) {
+                continue;
+            }
+
             $shown = self::present(
                 $checked,
                 (string) ($item['name'] ?? ''),
@@ -442,9 +433,10 @@ class PatternCoach
             }
 
             $seen[$key] = true;
+            $perCount[$checked->diabolos] = ($perCount[$checked->diabolos] ?? 0) + 1;
             $patterns[] = $shown;
 
-            if (count($patterns) === self::MAX_SUGGESTIONS) {
+            if (count($patterns) === self::MAX_SUGGESTIONS * $groups) {
                 break;
             }
         }
@@ -458,11 +450,7 @@ class PatternCoach
         ];
     }
 
-    /**
-     * A pattern that passes both rules and matches the request, or null.
-     *
-     * @param  array{diabolos:?int, tooMany:?int, long:bool, short:bool, easier:bool, harder:bool, explain:bool, wantsPattern:bool, named:?string, repeats:int}  $wish
-     */
+    /** A pattern that passes both rules and matches the request, or null. */
     public static function check(string $text, array $wish): ?SiteswapPattern
     {
         $clean = self::clean($text);
@@ -477,7 +465,7 @@ class PatternCoach
             return null;
         }
 
-        if ($wish['diabolos'] !== null && $pattern->diabolos !== $wish['diabolos']) {
+        if ($wish['counts'] !== [] && ! in_array($pattern->diabolos, $wish['counts'], true)) {
             return null;
         }
 
@@ -494,18 +482,12 @@ class PatternCoach
 
     // DiaHub's own patterns, used when Gemini cannot help
 
-    /**
-     * Without Gemini the request is not interpreted. DiaHub only looks for a number
-     * of diabolos in it, such as "5 diabolos", and builds random patterns for that
-     * number from the siteswap rules.
-     *
-     * @return array{reply:string, patterns:list<array{pattern:string, name:string, why:string, diabolos:int, period:int, tallest:int, summary:string}>, source:string, model:string, latency_ms:int, rejected:int}
-     */
+    /** Without Gemini the request is not interpreted. */
     private function localAnswer(string $question, float $startedAt, string $lead): array
     {
-        $diabolos = self::diabolosIn($question);
+        $counts = self::diabolosIn($question);
 
-        if ($diabolos === null) {
+        if ($counts === []) {
             return $this->result(
                 $lead.'can only build random patterns on its own when the question includes a number of diabolos. '
                 .'Add one, for example "5 diabolos", and try again.',
@@ -513,60 +495,77 @@ class PatternCoach
             );
         }
 
-        // Each pattern gets a random length, so every request and every "More" gives a mix.
-        $avoid = $this->exclude;
         $patterns = [];
-        for ($try = 0; $try < self::MAX_SUGGESTIONS * 4 && count($patterns) < self::MAX_SUGGESTIONS; $try++) {
-            $built = self::generate($diabolos, random_int(3, 6), 2 * $diabolos + 1, 1, $avoid);
+        $built = [];
+        $avoid = $this->exclude;
 
-            if ($built === []) {
-                continue;
+        foreach ($counts as $diabolos) {
+            $made = 0;
+
+            // Each pattern gets a random length, so every request and every "More" gives a mix.
+            for ($try = 0; $try < self::MAX_SUGGESTIONS * 4 && $made < self::MAX_SUGGESTIONS; $try++) {
+                $new = self::generate($diabolos, random_int(3, 6), 2 * $diabolos + 1, 1, $avoid);
+
+                if ($new === []) {
+                    continue;
+                }
+
+                $avoid[] = $new[0];
+                $shown = self::present(SiteswapPattern::parse($new[0]), '', '');
+
+                if ($shown !== null) {
+                    $patterns[] = $shown;
+                    $made++;
+                }
             }
 
-            $avoid[] = $built[0];
-            $shown = self::present(SiteswapPattern::parse($built[0]), '', '');
-
-            if ($shown !== null) {
-                $patterns[] = $shown;
+            if ($made > 0) {
+                $built[] = $made.' random '.$diabolos.'-diabolo '.($made === 1 ? 'pattern' : 'patterns');
             }
         }
 
-        $count = count($patterns);
-        $reply = $count === 0
+        $basics = implode(' or ', array_map(static fn (int $n): string => 'the basic '.$n, $counts));
+
+        $reply = $patterns === []
             ? ($this->exclude !== []
-                ? 'There are no more new '.$diabolos.'-diabolo patterns to show.'
-                : $lead.'could not build a pattern for '.$diabolos.' '.($diabolos === 1 ? 'diabolo' : 'diabolos').'. Try a different number.')
-            : $lead.'built '.$count.' random '.$diabolos.'-diabolo '.($count === 1 ? 'pattern' : 'patterns')
-                .' from the siteswap rules. Each one starts and finishes on the basic '.$diabolos
-                .' and has been checked, so it runs cleanly in the simulator.';
+                ? 'There are no more new patterns to show for '.implode(' and ', $counts).' diabolos.'
+                : $lead.'could not build a pattern for '.implode(' and ', $counts).' diabolos. Try a different number.')
+            : $lead.'built '.implode(' and ', $built).' from the siteswap rules. Each one starts and finishes on '
+                .$basics.' and has been checked, so it runs cleanly in the simulator.';
 
         return $this->result($reply, $patterns, 'fallback', 'DiaHub siteswap rules', $startedAt);
     }
 
-    /** The number of diabolos written in the request, such as "5 diabolos" or "five dias", or null. */
-    public static function diabolosIn(string $question): ?int
+    /** Every diabolo count in the request, e.g. [4, 5] for "4 and 5 diabolos". */
+    public static function diabolosIn(string $question): array
     {
-        $words = implode('|', array_keys(self::NUMBER_WORDS));
+        $number = '(?:\d{1,2}|'.implode('|', array_keys(self::NUMBER_WORDS)).')';
 
-        if (! preg_match('/\b(\d{1,2}|'.$words.')\s*-?\s*(?:diabolos?|dias?)\b/u', mb_strtolower($question), $match)) {
-            return null;
+        // "5 diabolos", and lists such as "4 and 5 diabolos" or "3, 4 or 5 dias".
+        preg_match_all(
+            '/\b((?:'.$number.'\s*(?:,|and|or|&|\/)\s*)*'.$number.')\s*-?\s*(?:diabolos?|dias?)\b/u',
+            mb_strtolower($question),
+            $matches
+        );
+
+        $counts = [];
+        foreach ($matches[1] as $group) {
+            preg_match_all('/'.$number.'/u', $group, $numbers);
+
+            foreach ($numbers[0] as $found) {
+                $count = ctype_digit($found) ? (int) $found : self::NUMBER_WORDS[$found];
+
+                if ($count >= 1 && $count <= self::MAX_DIABOLOS && ! in_array($count, $counts, true)) {
+                    $counts[] = $count;
+                }
+            }
         }
 
-        $count = ctype_digit($match[1]) ? (int) $match[1] : self::NUMBER_WORDS[$match[1]];
-
-        return $count >= 1 && $count <= self::MAX_DIABOLOS ? $count : null;
+        // At most three numbers at once, to keep the list readable.
+        return array_slice($counts, 0, 3);
     }
 
-    /**
-     * Build valid patterns at random from the siteswap rules.
-     *
-     * Each throw lands on (beat + throw) mod period, so a pattern is valid exactly when
-     * those landing beats are a shuffle of every beat. A shuffle is picked, the
-     * smallest throws that give it are found, and whole turns of the period are added
-     * until the throws average to the number of diabolos.
-     *
-     * @return list<string>
-     */
+    /** Build valid patterns at random from the siteswap rules. */
     public static function generate(int $diabolos, int $period, int $tallest, int $count = 3, array|string|null $avoid = null): array
     {
         $diabolos = max(1, min(self::MAX_DIABOLOS, $diabolos));
@@ -668,12 +667,7 @@ class PatternCoach
 
     // Small helpers
 
-    /**
-     * What the page is given for one pattern, as a full routine, or null when the
-     * routine would not fit in the simulator.
-     *
-     * @return array<string, mixed>|null
-     */
+    /** One pattern as a full routine for the page, or null if it will not fit. */
     private static function present(SiteswapPattern $pattern, string $name, string $why, int $repeats = 1): ?array
     {
         $routine = self::routine($pattern, $repeats);
@@ -696,13 +690,7 @@ class PatternCoach
         ];
     }
 
-    /**
-     * Put the pattern the person typed first, as their routine.
-     *
-     * @param  list<array<string, mixed>>  $patterns
-     * @param  array{diabolos:?int, tooMany:?int, long:bool, short:bool, easier:bool, harder:bool, explain:bool, wantsPattern:bool, named:?string, repeats:int}  $wish
-     * @return list<array<string, mixed>>
-     */
+    /** Put the pattern the person typed first, as their routine. */
     private static function withNamed(array $patterns, array $wish, array $skip = []): array
     {
         if ($wish['named'] === null || ! $wish['wantsPattern']) {
@@ -746,16 +734,7 @@ class PatternCoach
 
     // Starting and finishing on the basic cascade
 
-    /**
-     * The pattern as a routine: start on the basic cascade, throw into the pattern,
-     * play it, throw out of it, and finish on the cascade again.
-     *
-     * The throws in and out are the fewest that work. They use only throws at least
-     * as high as the cascade, or throws the pattern already has, so no awkward new low
-     * throw appears: 6262 leaves with 52 rather than a lone 3.
-     *
-     * @return array{pattern:string, core:string, start:string, entry:string, body:string, exit:string, end:string, repeats:int}|null
-     */
+    /** The pattern as a routine. */
     public static function routine(SiteswapPattern $pattern, int $repeats = 1): ?array
     {
         $n = $pattern->diabolos;
@@ -802,12 +781,7 @@ class PatternCoach
         ];
     }
 
-    /**
-     * Where the diabolos are in the air just before the pattern's first throw, as
-     * bits: bit k is set when a diabolo comes down k beats from now.
-     *
-     * @param  list<int>  $heights
-     */
+    /** Where the diabolos are in the air just before the pattern's first throw, as bits. */
     private static function stateOf(array $heights): int
     {
         $period = count($heights);
@@ -824,11 +798,7 @@ class PatternCoach
         return $state;
     }
 
-    /**
-     * The fewest throws that take the diabolos from one state to another, or null.
-     *
-     * @param  callable(int):bool  $allowed
-     */
+    /** The fewest throws that take the diabolos from one state to another, or null. */
     private static function transition(int $from, int $to, callable $allowed, int $tallest): ?string
     {
         if ($from === $to) {
@@ -886,13 +856,7 @@ class PatternCoach
         return null;
     }
 
-    /**
-     * Whether one set of throws is easier than another of the same length: a lower
-     * top throw first, then lower throws overall.
-     *
-     * @param  list<int>  $a
-     * @param  list<int>  $b
-     */
+    /** Whether one set of throws is easier than another of the same length. */
     private static function gentler(array $a, array $b): bool
     {
         return [max($a), array_sum($a), $a] < [max($b), array_sum($b), $b];
@@ -914,9 +878,6 @@ class PatternCoach
             .'.';
     }
 
-    /**
-     * @return array{reply:string, patterns:list<array{pattern:string, name:string, why:string, diabolos:int, period:int, tallest:int, summary:string}>, source:string, model:string, latency_ms:int, rejected:int}
-     */
     private function result(string $reply, array $patterns, string $source, string $model, float $startedAt): array
     {
         return [
@@ -935,11 +896,7 @@ class PatternCoach
         return preg_replace('/[\s,]+/', '', mb_strtolower(trim($text))) ?? '';
     }
 
-    /**
-     * Throws written as siteswap characters.
-     *
-     * @param  list<int>  $heights
-     */
+    /** Throws written as siteswap characters. */
     private static function encode(array $heights): string
     {
         return implode('', array_map(
@@ -948,11 +905,7 @@ class PatternCoach
         ));
     }
 
-    /**
-     * Whether the throws are just a shorter pattern written out more than once.
-     *
-     * @param  list<int>  $heights
-     */
+    /** Whether the throws are just a shorter pattern written out more than once. */
     private static function repeatsShorter(array $heights): bool
     {
         $period = count($heights);

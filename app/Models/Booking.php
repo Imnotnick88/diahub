@@ -8,36 +8,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
-/**
- * A request for one session (FR12, FR13).
- *
- * @property int         $id
- * @property int         $availability_id
- * @property int         $student_id
- * @property int         $tutor_id
- * @property string      $status
- * @property string      $mode
- * @property string|null $message
- * @property int|null    $held_slot
- * @property Carbon|null $reviewed_at
- * @property string|null $response_note
- * @property Carbon|null $student_seen_at
- * @property Carbon|null $tutor_seen_at
- * @property Carbon|null $reminder_sent_at
- */
+/** A request for one session (FR12, FR13). */
 class Booking extends Model
 {
-    /** @var list<string> */
     public const STATUSES = ['pending', 'approved', 'rejected', 'cancelled'];
 
-    /**
-     * The states in which a booking still holds its slot.
-     *
-     * @var list<string>
-     */
+    /** The states in which a booking still holds its slot. */
     public const LIVE_STATUSES = ['pending', 'approved'];
 
-    /** @var list<string> */
     protected $fillable = [
         'availability_id',
         'student_id',
@@ -53,7 +31,6 @@ class Booking extends Model
         'tutor_seen_at',
     ];
 
-    /** @return array<string, string> */
     protected function casts(): array
     {
         return [

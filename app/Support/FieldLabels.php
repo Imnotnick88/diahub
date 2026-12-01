@@ -7,11 +7,7 @@ use Illuminate\Support\Str;
 /** Readable names for form fields. */
 class FieldLabels
 {
-    /**
-     * Fields whose automatic label would be wrong or unhelpful.
-     *
-     * @var array<string, string>
-     */
+    /** Fields whose automatic label would be wrong or unhelpful. */
     public const OVERRIDES = [
         // Diabololist
         'display_name' => 'Name',
@@ -86,12 +82,7 @@ class FieldLabels
             ?? ucfirst(str_replace('_', ' ', $key));
     }
 
-    /**
-     * Lower-case labels for FormRequest::attributes().
-     *
-     * @param  list<string>  $fields
-     * @return array<string, string>
-     */
+    /** Lower-case labels for FormRequest::attributes(). */
     public static function forAll(array $fields): array
     {
         $labels = [];

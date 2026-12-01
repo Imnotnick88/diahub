@@ -8,16 +8,7 @@ use App\Support\SkillLevelClassifier;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
-/**
- * The Personal Practice Plan. The person gives their level, a goal such as "learn
- * 2 diabolos" and how long they can practise each week, and a four-week plan is
- * built from the tutorials already in the DiaHub library.
- *
- * Gemini is shown only a numbered list of library tutorials and may answer only
- * with those numbers, so it cannot invent a video. Every number it returns is
- * checked against the list before the plan is shown. When Gemini cannot help,
- * DiaHub builds the plan itself from the same list.
- */
+/** The Personal Practice Plan. */
 class PracticePlanner
 {
     /** The least practice time a week that can be planned, in hours. */
@@ -37,12 +28,7 @@ class PracticePlanner
     public const FOCUS_LIMIT = 80;
     public const TASK_LIMIT = 220;
 
-    /**
-     * Skills a goal may mention, each with the words that mark a tutorial about it.
-     * Tutorial titles are often in Chinese, so both character sets are listed.
-     *
-     * @var array<string, list<string>>
-     */
+    /** Skills a goal may mention, each with the words that mark a tutorial about it. */
     public const TOPICS = [
         'two diabolos' => ['雙鈴', '双铃', '双鈴', '雙铃', '2 diabolo', '2diabolo', '2-diabolo', 'two diabolo', 'double diabolo', '2dia', '2 dia'],
         'three diabolos' => ['三鈴', '三铃', '3 diabolo', '3diabolo', '3-diabolo', 'three diabolo', 'triple diabolo', '3dia', '3 dia'],
@@ -87,17 +73,7 @@ class PracticePlanner
         return (int) (round($hours * 60 / 5) * 5);
     }
 
-    /**
-     * Build a four-week plan. Nothing is saved: the result is shown first, and saved
-     * only if the person chooses to keep it.
-     *
-     * @return array{
-     *     title:string, level:string, goal:string, minutes_per_week:int, summary:string,
-     *     weeks:list<array{week:int, focus:string, sessions:list<array{key:string, tutorial_id:int, title:string, minutes:int, task:string}>}>,
-     *     source:string, model:string, latency_ms:int, rejected:int, note:?string
-     * }
-     * @throws PracticePlanException
-     */
+    /** Build a four-week plan. */
     public function build(string $level, string $goal, int $minutes): array
     {
         $startedAt = microtime(true);
@@ -153,11 +129,7 @@ class PracticePlanner
 
     // Choosing which tutorials are offered
 
-    /**
-     * The tutorials that suit this person and goal, most relevant first.
-     *
-     * @return Collection<int, Tutorial>
-     */
+    /** The tutorials that suit this person and goal, most relevant first. */
     public function candidates(string $level, string $goal): Collection
     {
         $levels = self::levelWindow($level, $goal);
@@ -170,14 +142,7 @@ class PracticePlanner
         return self::rank($pool, $level, $terms);
     }
 
-    /**
-     * Sort tutorials by how well they suit the goal, keeping enough at the person's
-     * own level for the early weeks.
-     *
-     * @param  Collection<int, Tutorial>  $pool
-     * @param  array{topics:list<string>, words:list<string>}  $terms
-     * @return Collection<int, Tutorial>
-     */
+    /** Rank tutorials by how well they suit the goal. */
     public static function rank(Collection $pool, string $level, array $terms): Collection
     {
         foreach ($pool as $tutorial) {
@@ -201,12 +166,7 @@ class PracticePlanner
             ->values();
     }
 
-    /**
-     * Which skill levels are offered: one below the person's level for warming up,
-     * up to whichever is higher of the next level and the level the goal points to.
-     *
-     * @return list<string>
-     */
+    /** Which skill levels are offered. */
     public static function levelWindow(string $level, string $goal): array
     {
         $order = Tutorial::SKILL_LEVELS;
@@ -220,11 +180,7 @@ class PracticePlanner
         return array_slice($order, $from, $to - $from + 1);
     }
 
-    /**
-     * What to look for in tutorial titles: the skills the goal names, and its other words.
-     *
-     * @return array{topics:list<string>, words:list<string>}
-     */
+    /** What to look for in tutorial titles. */
     public static function goalTerms(string $goal): array
     {
         $text = mb_strtolower($goal);
@@ -312,11 +268,6 @@ class PracticePlanner
         'required' => ['on_topic', 'summary', 'weeks'],
     ];
 
-    /**
-     * @param  Collection<int, Tutorial>  $candidates
-     * @return array{text:string, latency_ms:int, model:string}
-     * @throws GeminiException
-     */
     private function askGemini(string $level, string $goal, int $minutes, int $perWeek, Collection $candidates): array
     {
         return $this->gemini->complete(
@@ -375,11 +326,7 @@ class PracticePlanner
         PROMPT;
     }
 
-    /**
-     * The request itself, with the list of tutorials Gemini may choose from.
-     *
-     * @param  Collection<int, Tutorial>  $candidates
-     */
+    /** The request itself, with the list of tutorials Gemini may choose from. */
     private function prompt(string $level, string $goal, int $minutes, int $perWeek, Collection $candidates): string
     {
         $lines = [
@@ -406,16 +353,7 @@ class PracticePlanner
 
     // Checking what came back
 
-    /**
-     * Keep only sessions that point at a listed tutorial. Any week left empty is
-     * filled from DiaHub's own plan.
-     *
-     * @param  Collection<int, Tutorial>  $candidates
-     * @param  list<array{focus:string, sessions:list<array{tutorial_id:int, minutes:int, task:string}>}>  $local
-     * @return array{0:string, 1:list<array{focus:string, sessions:list<array{tutorial_id:int, minutes:int, task:string}>}>, 2:int}
-     * @throws GeminiException
-     * @throws PracticePlanException
-     */
+    /** Keep only sessions that point at a listed tutorial. */
     public function readAnswer(string $text, Collection $candidates, int $perWeek, array $local): array
     {
         $decoded = json_decode($text, true);
@@ -495,16 +433,7 @@ class PracticePlanner
 
     // DiaHub's own plan, used when Gemini cannot help
 
-    /**
-     * Four weeks built from the ranked tutorials. Foundations come first, taken only
-     * from the person's own level or below: two weeks of them when the goal is above
-     * that level, otherwise half a week. The tutorials that match the goal follow,
-     * easiest first. If the library runs short, the plan goes back over the same
-     * tutorials as revision rather than adding unrelated ones.
-     *
-     * @param  Collection<int, Tutorial>  $candidates
-     * @return list<array{focus:string, sessions:list<array{tutorial_id:int, minutes:int, task:string}>}>
-     */
+    /** Four weeks built from the ranked tutorials. */
     public static function localWeeks(Collection $candidates, string $level, string $goal, int $perWeek): array
     {
         $needed = PracticePlan::WEEKS * $perWeek;
@@ -613,14 +542,7 @@ class PracticePlanner
 
     // Shared
 
-    /**
-     * Give every session its key, its tutorial's title, and a share of the week's
-     * minutes in steps of five.
-     *
-     * @param  list<array{focus:string, sessions:list<array{tutorial_id:int, minutes:int, task:string}>}>  $weeks
-     * @param  Collection<int, Tutorial>  $candidates
-     * @return list<array{week:int, focus:string, sessions:list<array{key:string, tutorial_id:int, title:string, minutes:int, task:string}>}>
-     */
+    /** Add each session's key, tutorial title and minutes. */
     public static function finalise(array $weeks, int $minutes, Collection $candidates): array
     {
         $titles = $candidates->pluck('title', 'id');
@@ -647,13 +569,7 @@ class PracticePlanner
         return $done;
     }
 
-    /**
-     * Split the weekly minutes in proportion to the weights, in steps of five, so
-     * the sessions add up to the time the person has.
-     *
-     * @param  list<int>  $weights
-     * @return list<int>
-     */
+    /** Split the weekly minutes in proportion to the weights, in steps of five. */
     public static function share(int $total, array $weights): array
     {
         $count = count($weights);

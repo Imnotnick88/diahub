@@ -60,7 +60,6 @@ class FirebaseCheck extends Command
 
         // 3. Can we actually reach Firebase? This makes a real API call.
         try {
-            /** @var FirebaseAuth $auth */
             $auth = app(FirebaseAuth::class);
 
             $count = 0;

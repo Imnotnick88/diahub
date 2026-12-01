@@ -304,11 +304,7 @@ class TutorController extends Controller
         return $month->lt($first) ? $first : ($month->gt($last) ? $last : $month);
     }
 
-    /**
-     * The earliest and latest months that hold a reachable week.
-     *
-     * @return array{0:Carbon, 1:Carbon}
-     */
+    /** The earliest and latest months that hold a reachable week. */
     private function monthRange(): array
     {
         $thisMonday = now()->startOfWeek();
@@ -328,11 +324,7 @@ class TutorController extends Controller
         return $target->lt($first) || $target->gt($last) ? null : $target->format('Y-m');
     }
 
-    /**
-     * Whole weeks covering the month, each day with its open and booked slot counts.
-     *
-     * @return list<array{date:Carbon, inMonth:bool, reachable:bool, open:int, booked:int}>
-     */
+    /** Whole weeks covering the month, each day with its open and booked slot counts. */
     private function monthFrom(Carbon $month, TutorProfile $profile): array
     {
         $start = $month->copy()->startOfWeek();
@@ -424,11 +416,7 @@ class TutorController extends Controller
         return $target->toDateString();
     }
 
-    /**
-     * One week of the calendar: seven days, each with its slots.
-     *
-     * @return list<array{date:Carbon, slots:Collection<int, Availability>}>
-     */
+    /** One week of the calendar: seven days, each with its slots. */
     public function weekFrom(Carbon $monday, TutorProfile $profile): array
     {
         $slots = $profile->availabilities()

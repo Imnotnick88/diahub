@@ -15,11 +15,7 @@ class TutorialRequest extends FormRequest
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, mixed>
-     */
+    /** Get the validation rules that apply to the request. */
     public function rules(): array
     {
         return [
@@ -42,11 +38,7 @@ class TutorialRequest extends FormRequest
         ];
     }
 
-    /**
-     * Get the custom messages for the validator errors.
-     *
-     * @return array<string, string>
-     */
+    /** Get the custom messages for the validator errors. */
     public function messages(): array
     {
         return [
@@ -59,11 +51,7 @@ class TutorialRequest extends FormRequest
         ];
     }
 
-    /**
-     * Friendly field names for default messages.
-     *
-     * @return array<string, string>
-     */
+    /** Friendly field names for default messages. */
     public function attributes(): array
     {
         return FieldLabels::forAll(array_keys($this->rules()));

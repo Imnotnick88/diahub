@@ -8,25 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
-/**
- * One slot a tutor has opened for booking (FR11).
- *
- * @property int         $id
- * @property int         $tutor_profile_id
- * @property Carbon      $starts_at
- * @property int         $minutes
- * @property int         $capacity
- * @property string      $mode
- * @property string|null $note
- * @property string|null $series
- */
+/** One slot a tutor has opened for booking (FR11). */
 class Availability extends Model
 {
-    /**
-     * What a slot may be offered as.
-     *
-     * @var list<string>
-     */
+    /** What a slot may be offered as. */
     public const MODES = ['online', 'in_person', 'either'];
 
     /** Lengths a tutor may choose, in minutes. */
@@ -38,7 +23,6 @@ class Availability extends Model
     /** A booking holds place n of slot s as held_slot = s x SEAT_SPAN + n. */
     public const SEAT_SPAN = 100;
 
-    /** @var list<string> */
     protected $fillable = [
         'tutor_profile_id',
         'starts_at',
@@ -49,7 +33,6 @@ class Availability extends Model
         'series',
     ];
 
-    /** @return array<string, string> */
     protected function casts(): array
     {
         return [
@@ -120,10 +103,7 @@ class Availability extends Model
         return $holders->contains('student_id', $user->id);
     }
 
-    /**
-     * A number for the next booking's hold, unique within this slot. Places are
-     * counted from party sizes; this number only keeps each hold distinct.
-     */
+    /** A number for the next booking's hold, unique within this slot. */
     public function nextHoldNumber(): int
     {
         $holders = $this->relationLoaded('heldBy') ? $this->heldBy : $this->heldBy()->get();
@@ -234,11 +214,7 @@ class Availability extends Model
         return TutorProfile::labelForMode($this->mode);
     }
 
-    /**
-     * How this slot may be taken (both, if the tutor left it open).
-     *
-     * @return list<string>
-     */
+    /** How this slot may be taken (both, if the tutor left it open). */
     public function bookableModes(): array
     {
         return $this->mode === 'either' ? TutorProfile::MODES : [$this->mode];

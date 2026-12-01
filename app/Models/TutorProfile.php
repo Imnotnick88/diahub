@@ -7,43 +7,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/**
- * A tutor's listing in the scheduling directory (FR10).
- *
- * @property int         $id
- * @property int         $user_id
- * @property string      $display_name
- * @property string|null $headline
- * @property string      $bio
- * @property string      $skill_level
- * @property string      $location
- * @property int|null    $years_teaching
- * @property bool        $offers_online
- * @property bool        $offers_in_person
- * @property int|null    $hourly_rate
- * @property bool        $is_listed
- */
+/** A tutor's listing in the scheduling directory (FR10). */
 class TutorProfile extends Model
 {
-    /**
-     * Skill levels, shared with the Tutorial Hub and Diabololist.
-     *
-     * @var list<string>
-     */
+    /** Skill levels, shared with the Tutorial Hub and Diabololist. */
     public const SKILL_LEVELS = ['beginner', 'intermediate', 'advanced'];
 
-    /**
-     * How a lesson may be given (FR12).
-     *
-     * @var list<string>
-     */
+    /** How a lesson may be given (FR12). */
     public const MODES = ['online', 'in_person'];
 
-    /**
-     * What the tutor fills in.
-     *
-     * @var list<string>
-     */
+    /** What the tutor fills in. */
     public const EDITABLE_FIELDS = [
         'display_name',
         'headline',
@@ -56,7 +29,6 @@ class TutorProfile extends Model
         'hourly_rate',
     ];
 
-    /** @var list<string> */
     protected $fillable = [
         'user_id',
         'display_name',
@@ -71,7 +43,6 @@ class TutorProfile extends Model
         'is_listed',
     ];
 
-    /** @return array<string, string> */
     protected function casts(): array
     {
         return [
@@ -154,11 +125,7 @@ class TutorProfile extends Model
 
     // What this tutor offers
 
-    /**
-     * The ways this tutor teaches, as stored values.
-     *
-     * @return list<string>
-     */
+    /** The ways this tutor teaches, as stored values. */
     public function modes(): array
     {
         $modes = [];

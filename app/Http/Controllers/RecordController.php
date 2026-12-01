@@ -71,11 +71,7 @@ class RecordController extends Controller
 
     // Working the boards out
 
-    /**
-     * Every trick with an approved record, with its count and best score.
-     *
-     * @return Collection<int, object>
-     */
+    /** Every trick with an approved record, with its count and best score. */
     private function boards(): Collection
     {
         return Record::query()
@@ -87,11 +83,7 @@ class RecordController extends Controller
             ->get();
     }
 
-    /**
-     * The board being viewed: the one asked for, or the busiest.
-     *
-     * @param  Collection<int, object>  $boards
-     */
+    /** The board being viewed: the one asked for, or the busiest. */
     private function chosenBoard(?string $asked, Collection $boards): ?string
     {
         if ($boards->isEmpty()) {
@@ -110,11 +102,7 @@ class RecordController extends Controller
         return $boards->first()->trick;
     }
 
-    /**
-     * Standings on one board: each person's best, best first.
-     *
-     * @return Collection<int, Record>
-     */
+    /** Standings on one board: each person's best, best first. */
     private function standingsFor(string $trick): Collection
     {
         return Record::query()
@@ -128,11 +116,7 @@ class RecordController extends Controller
             ->values();
     }
 
-    /**
-     * Everything the signed-in person has logged, in any state.
-     *
-     * @return Collection<int, Record>
-     */
+    /** Everything the signed-in person has logged, in any state. */
     private function mineFor(?User $user): Collection
     {
         if ($user === null) {

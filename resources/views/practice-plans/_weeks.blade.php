@@ -1,9 +1,4 @@
-{{--
-  The four weeks of a plan.
-  $weeks      the plan's weeks
-  $tutorials  library tutorials by id (a removed tutorial is simply missing)
-  $plan       the saved plan, when sessions can be ticked off; null for an unsaved plan
---}}
+{{-- The four weeks of a plan. --}}
 @php($plan = $plan ?? null)
 @php($nowWeek = $plan?->currentWeek())
 

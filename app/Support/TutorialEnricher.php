@@ -14,12 +14,7 @@ class TutorialEnricher
     {
     }
 
-    /**
-     * Fill the blanks in a proposed set of values, without touching the library.
-     *
-     * @param  array<string, mixed>  $payload
-     * @return array<string, mixed>
-     */
+    /** Fill the blanks in a proposed set of values, without touching the library. */
     public function enrichPayload(array $payload): array
     {
         $probe = new Tutorial($payload);

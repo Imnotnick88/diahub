@@ -7,25 +7,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\HtmlString;
 
-/**
- * One turn of a conversation (FR16).
- *
- * @property int         $id
- * @property int         $conversation_id
- * @property string      $role
- * @property string      $content
- * @property int|null    $latency_ms
- * @property string|null $model
- */
+/** One turn of a conversation (FR16). */
 class ChatMessage extends Model
 {
     public const ROLE_USER = 'user';
     public const ROLE_ASSISTANT = 'assistant';
 
-    /** @var list<string> */
     protected $fillable = ['conversation_id', 'role', 'content', 'latency_ms', 'model'];
 
-    /** @return array<string, string> */
     protected function casts(): array
     {
         return ['latency_ms' => 'integer'];

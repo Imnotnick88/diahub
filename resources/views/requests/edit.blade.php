@@ -18,7 +18,7 @@
   <a href="{{ route('tutorials.show', $tutorial) }}" class="btn btn-ghost">Cancel</a>
 </div>
 
-<div class="grid" style="grid-template-columns: minmax(0,2fr) minmax(0,1fr); align-items:start;">
+<div class="grid split-main">
 
   <div class="card">
     <form action="{{ route('requests.update', $tutorial) }}" method="POST">

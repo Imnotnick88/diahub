@@ -7,42 +7,15 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/**
- * A performer's entry in the Diabololist directory (FR23 to FR26).
- *
- * @property int         $id
- * @property int         $user_id
- * @property string      $status
- * @property string      $display_name
- * @property string|null $headline
- * @property string      $skill_level
- * @property string      $location
- * @property string|null $country
- * @property int|null    $years_active
- * @property string      $career_history
- * @property string|null $achievements
- * @property bool        $available_for_events
- * @property string|null $photo_path
- * @property string|null $contact_email
- * @property string|null $contact_phone
- */
+/** A performer's entry in the Diabololist directory (FR23 to FR26). */
 class DiaboloProfile extends Model
 {
-    /**
-     * Skill levels, shared with the Tutorial Hub.
-     *
-     * @var list<string>
-     */
+    /** Skill levels, shared with the Tutorial Hub. */
     public const SKILL_LEVELS = ['beginner', 'intermediate', 'advanced'];
 
-    /** @var list<string> */
     public const STATUSES = ['pending', 'approved', 'rejected'];
 
-    /**
-     * Fields the owner fills in.
-     *
-     * @var list<string>
-     */
+    /** Fields the owner fills in. */
     public const EDITABLE_FIELDS = [
         'display_name',
         'headline',
@@ -60,7 +33,6 @@ class DiaboloProfile extends Model
         'youtube_url',
     ];
 
-    /** @var list<string> */
     protected $fillable = [
         'user_id',
         'status',
@@ -85,14 +57,9 @@ class DiaboloProfile extends Model
         'review_note',
     ];
 
-    /**
-     * Hide the internal storage path; templates use photo_url.
-     *
-     * @var list<string>
-     */
+    /** Hide the internal storage path; templates use photo_url. */
     protected $hidden = ['photo_path'];
 
-    /** @return array<string, string> */
     protected function casts(): array
     {
         return [

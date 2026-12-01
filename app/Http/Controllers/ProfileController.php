@@ -28,7 +28,6 @@ class ProfileController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
-        /** @var User $user */
         $user = $request->user();
 
         $validated = $request->validate([
@@ -76,7 +75,6 @@ class ProfileController extends Controller
     /** Turn the booking bell and booking emails on or off. */
     public function updateNotifications(Request $request): RedirectResponse
     {
-        /** @var User $user */
         $user = $request->user();
 
         $user->notify_bell = $request->boolean('notify_bell');

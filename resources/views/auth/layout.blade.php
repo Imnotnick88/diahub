@@ -129,9 +129,7 @@
         </button>
       </div>
 
-      {{--
-          The administrator entrance offers no registration, so it shows no tabs either.
-      --}}
+      {{-- The administrator entrance offers no registration. --}}
       @unless (request()->routeIs('admin.login'))
         <div class="auth-mode-tabs">
           <a class="{{ request()->routeIs('login') ? 'active' : '' }}" href="{{ route('login') }}">Sign in</a>

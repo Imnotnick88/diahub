@@ -11,11 +11,7 @@ class ProfilePhotoStorage
     public const DISK = 'public';
     public const FOLDER = 'diabolo-profiles';
 
-    /**
-     * Accepted file types, shared by validation and the file input.
-     *
-     * @var list<string>
-     */
+    /** Accepted file types, shared by validation and the file input. */
     public const ACCEPTED_TYPES = ['jpg', 'jpeg', 'png', 'webp'];
 
     public const MAX_KILOBYTES = 2048;

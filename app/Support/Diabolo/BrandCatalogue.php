@@ -5,16 +5,7 @@ namespace App\Support\Diabolo;
 /** The four diabolo brands the configurator offers (FR21). */
 class BrandCatalogue
 {
-    /**
-     * How the configurator reads the shape numbers (1 unit = 100mm):
-     *  - rim: cup radius at the lip
-     *  - length: reach of one cup, from the axle to the lip
-     *  - hub, ring: radii as fractions of the rim (ring is null when there is none)
-     *  - hubRise, ringRise: share of the length the hub and ring take up
-     *  - flare: curve of the wall (1 is a straight cone)
-     *  - step, stepIn: height and width of the ledge inside the bowl
-     *  - lip: radius of the rolled bead at the rim
-     */
+    /** How the configurator reads the shape numbers (1 unit = 100mm). */
 
     /** The visible stem between the two cups. */
     public const AXLE_RADIUS = 0.055;
@@ -22,9 +13,6 @@ class BrandCatalogue
     /** The gap the published dimensions were taken across. */
     public const REFERENCE_GAP = 0.16;
 
-    /**
-     * @var array<string, array{name:string, blurb:string, origin:string, measured:bool, source:?string, shape:array{rim:float, length:float, hub:float, flare:float, lip:float}, cups:list<array{name:string, hex:string}>}>
-     */
     public const BRANDS = [
 
         // Sundia is the one modelled from real figures.
@@ -252,11 +240,7 @@ class BrandCatalogue
     /** The black carbon washer: a flat disc with a woven carbon face. */
     public const CARBON_WASHER = ['name' => 'Black Carbon', 'hex' => '#1B1C1E', 'finish' => 'weave', 'from' => 'diabolo-design'];
 
-    /**
-     * Hub colours.
-     *
-     * @var list<array{name:string, hex:string}>
-     */
+    /** Hub colours. */
     public const HUBS = [
         ['name' => 'White', 'hex' => '#F0EFEB', 'finish' => 'plastic'],
         ['name' => 'Grey', 'hex' => '#9B9B96', 'finish' => 'plastic'],
@@ -271,11 +255,7 @@ class BrandCatalogue
         ['name' => 'Pink', 'hex' => '#E0459B', 'finish' => 'plastic'],
     ];
 
-    /**
-     * Stability ring colours.
-     *
-     * @var list<array{name:string, hex:string}>
-     */
+    /** Stability ring colours. */
     public const RINGS = [
         ['name' => 'White', 'hex' => '#EFEEE9', 'finish' => 'plastic'],
         ['name' => 'Grey', 'hex' => '#8E8E89', 'finish' => 'plastic'],
@@ -290,11 +270,7 @@ class BrandCatalogue
         ['name' => 'Pink', 'hex' => '#E54C9F', 'finish' => 'plastic'],
     ];
 
-    /**
-     * Washer colours.
-     *
-     * @var list<array{name:string, hex:string}>
-     */
+    /** Washer colours. */
     public const WASHERS = [
         ['name' => 'White', 'hex' => '#F2F1ED', 'finish' => 'plastic'],
         ['name' => 'Grey', 'hex' => '#97968F', 'finish' => 'plastic'],
@@ -317,11 +293,7 @@ class BrandCatalogue
         self::CARBON_WASHER,
     ];
 
-    /**
-     * Axle finishes, shared across the brands.
-     *
-     * @var list<array{name:string, hex:string}>
-     */
+    /** Axle finishes, shared across the brands. */
     public const AXLES = [
         ['name' => 'Black', 'hex' => '#242424', 'finish' => 'metal', 'type' => 'fixed'],
         ['name' => 'Silver', 'hex' => '#D5D7DA', 'finish' => 'metal', 'type' => 'fixed'],
@@ -334,11 +306,7 @@ class BrandCatalogue
         ['name' => '5-B Bearing', 'hex' => '#4A4F57', 'finish' => 'metal', 'type' => 'bearing'],
     ];
 
-    /**
-     * Gap each axle type holds between the cups.
-     *
-     * @var array<string, float>
-     */
+    /** Gap each axle type holds between the cups. */
     public const AXLE_GAPS = [
         // Published by Sundia for the Shining.
         'narrow' => 0.06,
@@ -376,11 +344,7 @@ class BrandCatalogue
         return self::AXLE_GAPS[self::axleType($hex)] ?? self::AXLE_GAPS['fixed'];
     }
 
-    /**
-     * The axles a brand offers: its own, plus any it imports from another brand.
-     *
-     * @return list<array<string, mixed>>
-     */
+    /** The axles a brand offers. */
     public static function axlesFor(string $brandKey): array
     {
         $brand = self::BRANDS[self::brandKeyFor($brandKey)];
@@ -408,11 +372,7 @@ class BrandCatalogue
         return $all;
     }
 
-    /**
-     * Every axle offered anywhere: the shared list plus any brand's own.
-     *
-     * @return list<array<string, mixed>>
-     */
+    /** Every axle offered anywhere: the shared list plus any brand's own. */
     public static function allAxles(): array
     {
         $all = self::AXLES;
@@ -426,11 +386,7 @@ class BrandCatalogue
         return $all;
     }
 
-    /**
-     * String colours.
-     *
-     * @var list<array{name:string, hex:string}>
-     */
+    /** String colours. */
     public const STRINGS = [
         ['name' => 'Ceramic White', 'hex' => '#F2F1EC', 'finish' => 'plastic'],
         ['name' => 'Black', 'hex' => '#1A1A1A', 'finish' => 'plastic'],
@@ -439,11 +395,7 @@ class BrandCatalogue
         ['name' => 'Sky', 'hex' => '#63B9E8', 'finish' => 'plastic'],
     ];
 
-    /**
-     * Handstick colours.
-     *
-     * @var list<array{name:string, hex:string, finish:string}>
-     */
+    /** Handstick colours. */
     public const STICKS = [
         ['name' => 'Black', 'hex' => '#1C1C1C', 'finish' => 'plastic'],
         ['name' => 'White', 'hex' => '#EFEFEA', 'finish' => 'plastic'],
@@ -461,13 +413,11 @@ class BrandCatalogue
 
     // Reading the catalogue
 
-    /** @return array<string, array<string, mixed>> */
     public static function brands(): array
     {
         return self::BRANDS;
     }
 
-    /** @return list<string> */
     public static function brandKeys(): array
     {
         return array_keys(self::BRANDS);
@@ -478,11 +428,7 @@ class BrandCatalogue
         return array_key_exists($key, self::BRANDS);
     }
 
-    /**
-     * One brand, or null when the key is not one of the four.
-     *
-     * @return array<string, mixed>|null
-     */
+    /** One brand, or null when the key is not one of the four. */
     public static function brand(string $key): ?array
     {
         return self::BRANDS[$key] ?? null;
@@ -506,21 +452,13 @@ class BrandCatalogue
 
     // Models and their parts
 
-    /**
-     * The models a brand sells.
-     *
-     * @return list<array{key:string, name:string, parts:list<string>}>
-     */
+    /** The models a brand sells. */
     public static function modelsFor(string $brandKey): array
     {
         return self::BRANDS[self::brandKeyFor($brandKey)]['models'];
     }
 
-    /**
-     * A brand's model, falling back to its first model.
-     *
-     * @return array{key:string, name:string, parts:list<string>}
-     */
+    /** A brand's model, falling back to its first model. */
     public static function model(string $brandKey, mixed $modelKey): array
     {
         $models = self::modelsFor($brandKey);
@@ -545,11 +483,7 @@ class BrandCatalogue
         return in_array($part, self::model($brandKey, $modelKey)['parts'], true);
     }
 
-    /**
-     * The swatches offered for one part of one diabolo.
-     *
-     * @return list<array{name:string, hex:string}>
-     */
+    /** The swatches offered for one part of one diabolo. */
     public static function swatchesFor(string $brandKey, string $part, mixed $modelKey = null): array
     {
         $brand = self::BRANDS[self::brandKeyFor($brandKey)];
@@ -574,19 +508,13 @@ class BrandCatalogue
         return is_string($value) && preg_match('/^#[0-9A-Fa-f]{6}$/', $value) === 1;
     }
 
-    /**
-     * A colour in the one form this module stores, or null when it is not a colour at all.
-     */
+    /** A colour in the one form this module stores, or null when it is not a colour at all. */
     public static function colour(mixed $value, ?string $fallback = null): ?string
     {
         return self::isColour($value) ? strtoupper($value) : $fallback;
     }
 
-    /**
-     * Name of the matching swatch, or null for a free or AI colour.
-     *
-     * @param  list<array{name:string, hex:string}>  $swatches
-     */
+    /** Name of the matching swatch, or null for a free or AI colour. */
     public static function swatchName(array $swatches, ?string $hex): ?string
     {
         if ($hex === null) {
@@ -602,11 +530,7 @@ class BrandCatalogue
         return null;
     }
 
-    /**
-     * Every colour offered for a brand.
-     *
-     * @return list<array{name:string, hex:string}>
-     */
+    /** Every colour offered for a brand. */
     public static function cupsFor(string $brandKey, mixed $modelKey = null): array
     {
         // A model with a range of its own (the Sundia Magforce) uses it.
@@ -616,11 +540,7 @@ class BrandCatalogue
 
     // A whole configuration
 
-    /**
-     * What the page opens with.
-     *
-     * @return array{brand:string, cup_hex:string, axle_hex:string, string_hex:string}
-     */
+    /** What the page opens with. */
     public static function defaults(): array
     {
         return [
@@ -636,12 +556,7 @@ class BrandCatalogue
         ];
     }
 
-    /**
-     * Read a design, filling in defaults for anything missing or invalid.
-     *
-     * @param  array<string, mixed>  $input
-     * @return array{brand:string, cup_hex:string, axle_hex:string, string_hex:string}
-     */
+    /** Read a design, filling in defaults for anything missing or invalid. */
     public static function read(array $input): array
     {
         $defaults = self::defaults();
@@ -661,12 +576,7 @@ class BrandCatalogue
         ]);
     }
 
-    /**
-     * Keep the hub, washer and axle within what the chosen brand takes.
-     *
-     * @param  array<string, mixed>  $design
-     * @return array<string, mixed>
-     */
+    /** Keep the hub, washer and axle within what the chosen brand takes. */
     public static function settleParts(array $design): array
     {
         $key = self::brandKeyFor($design['brand'] ?? null);
@@ -700,11 +610,7 @@ class BrandCatalogue
         return $design;
     }
 
-    /**
-     * Default part: the one marked default, the hub matching the cup, or the first.
-     *
-     * @param  array<string, mixed>  $brand
-     */
+    /** Default part: the one marked default, the hub matching the cup, or the first. */
     private static function brandDefault(array $brand, string $list, ?string $cupHex): string
     {
         foreach ($brand[$list] as $swatch) {
@@ -720,11 +626,7 @@ class BrandCatalogue
         return $brand[$list][0]['hex'];
     }
 
-    /**
-     * The catalogue as a list for the page's JavaScript.
-     *
-     * @return list<array<string, mixed>>
-     */
+    /** The catalogue as a list for the page's JavaScript. */
     public static function forView(): array
     {
         $brands = [];
@@ -736,11 +638,7 @@ class BrandCatalogue
         return $brands;
     }
 
-    /**
-     * The swatch that looks most like a colour.
-     *
-     * @param  list<array{name:string, hex:string}>  $list
-     */
+    /** The swatch that looks most like a colour. */
     public static function nearestSwatch(string $hex, array $list): string
     {
         [$l, $c, $h] = self::toLch($hex);
@@ -779,11 +677,7 @@ class BrandCatalogue
     /** Chroma below which a swatch can stand in for a grey. */
     private const GREYISH = 20;
 
-    /**
-     * A colour's lightness, chroma and hue angle (CIE LCh).
-     *
-     * @return array{0:float, 1:float, 2:float}
-     */
+    /** A colour's lightness, chroma and hue angle (CIE LCh). */
     private static function toLch(string $hex): array
     {
         [$l, $a, $b] = self::toLab($hex);
@@ -791,11 +685,7 @@ class BrandCatalogue
         return [$l, sqrt($a * $a + $b * $b), fmod(rad2deg(atan2($b, $a)) + 360, 360)];
     }
 
-    /**
-     * A #RRGGBB colour in CIE Lab (D65).
-     *
-     * @return array{0:float, 1:float, 2:float}
-     */
+    /** A #RRGGBB colour in CIE Lab (D65). */
     private static function toLab(string $hex): array
     {
         $linear = array_map(static function (string $pair): float {

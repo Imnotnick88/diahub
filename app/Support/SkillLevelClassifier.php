@@ -5,11 +5,7 @@ namespace App\Support;
 /** Works out a tutorial's skill level from its title and playlist name. */
 class SkillLevelClassifier
 {
-    /**
-     * Checked hardest first, so two-diabolo vertax counts as advanced.
-     *
-     * @var array<string, list<string>>
-     */
+    /** Checked hardest first, so two-diabolo vertax counts as advanced. */
     public const RULES = [
         'advanced' => [
             // Two or three diabolos, in both character sets.

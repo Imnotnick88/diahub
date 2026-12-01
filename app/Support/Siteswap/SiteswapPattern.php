@@ -9,11 +9,7 @@ final class SiteswapPattern
     public const MAX_HEIGHT = 20;
     public const MAX_BEATS = 32;
 
-    /** @param  list<int>  $heights */
-    /**
-     * @param  list<int>  $heights
-     * @param  list<array{message:string, positions:list<int>}>  $faults
-     */
+    
     private function __construct(
         public readonly string $input,
         public readonly array $heights,
@@ -22,16 +18,8 @@ final class SiteswapPattern
     ) {
     }
 
-    /**
-     * Read a pattern, or say why it is not one.
-     *
-     * @throws SiteswapException
-     */
-    /**
-     * Read a pattern WITHOUT insisting that it is a valid one.
-     *
-     * @throws SiteswapException  only when the text cannot be read
-     */
+    /** Read a pattern, or say why it is not one. */
+    /** Read a pattern WITHOUT insisting that it is a valid one. */
     public static function read(string $input): self
     {
         $clean = trim($input);
@@ -70,11 +58,7 @@ final class SiteswapPattern
         return new self($clean, $heights, max(1, $diabolos), $faults);
     }
 
-    /**
-     * Read a pattern, or say why it is not one.
-     *
-     * @throws SiteswapException
-     */
+    /** Read a pattern, or say why it is not one. */
     public static function parse(string $input): self
     {
         $clean = trim($input);
@@ -115,10 +99,6 @@ final class SiteswapPattern
 
     // Reading the text
 
-    /**
-     * @return list<int>
-     * @throws SiteswapException
-     */
     private static function readHeights(string $input): array
     {
         $compact = preg_replace('/[\s,]+/', '', strtolower($input)) ?? '';
@@ -157,12 +137,7 @@ final class SiteswapPattern
 
     // The two rules
 
-    /**
-     * Rule one, as a fault rather than as a refusal.
-     *
-     * @param  list<int>  $heights
-     * @return array{message:string, positions:list<int>}|null
-     */
+    /** Rule one, as a fault rather than as a refusal. */
     private static function averageFault(array $heights): ?array
     {
         $period = count($heights);
@@ -180,12 +155,7 @@ final class SiteswapPattern
         ];
     }
 
-    /**
-     * Rule two, as a fault rather than as a refusal.
-     *
-     * @param  list<int>  $heights
-     * @return array{message:string, positions:list<int>}|null
-     */
+    /** Rule two, as a fault rather than as a refusal. */
     private static function landingFault(array $heights): ?array
     {
         $period = count($heights);
@@ -218,12 +188,7 @@ final class SiteswapPattern
         ];
     }
 
-    /**
-     * Rule one: the average must be whole, and it is the number of diabolos.
-     *
-     * @param  list<int>  $heights
-     * @throws SiteswapException
-     */
+    /** Rule one: the average must be whole, and it is the number of diabolos. */
     private static function checkAverage(array $heights): int
     {
         $period = count($heights);
@@ -246,12 +211,7 @@ final class SiteswapPattern
         return intdiv($sum, $period);
     }
 
-    /**
-     * Rule two: no two diabolos land together.
-     *
-     * @param  list<int>  $heights
-     * @throws SiteswapException
-     */
+    /** Rule two: no two diabolos land together. */
     private static function checkLandings(array $heights): void
     {
         $period = count($heights);
@@ -283,11 +243,7 @@ final class SiteswapPattern
         return max($this->heights);
     }
 
-    /**
-     * Landing beat of each throw, counted from one.
-     *
-     * @return list<int>
-     */
+    /** Landing beat of each throw, counted from one. */
     public function landingBeats(): array
     {
         $period = $this->period();
@@ -307,11 +263,7 @@ final class SiteswapPattern
         return $this->faults === [];
     }
 
-    /**
-     * Which throws are to blame, as a 0-based position per throw.
-     *
-     * @return list<bool>
-     */
+    /** Which throws are to blame, as a 0-based position per throw. */
     public function blame(): array
     {
         $blamed = array_fill(0, count($this->heights), false);
@@ -340,11 +292,7 @@ final class SiteswapPattern
             .', tallest throw '.$this->maxHeight();
     }
 
-    /**
-     * The shape the animation is handed.
-     *
-     * @return array{input:string, diabolos:int, period:int, maxHeight:int, heights:list<int>}
-     */
+    /** The shape the animation is handed. */
     public function toArray(): array
     {
         return [

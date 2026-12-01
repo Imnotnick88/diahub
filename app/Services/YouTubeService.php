@@ -31,12 +31,7 @@ class YouTubeService
         return Http::timeout(20)->retry(2, 500)->acceptJson();
     }
 
-    /**
-     * Perform one API call and return the decoded body.
-     *
-     * @param  array<string, mixed>  $query
-     * @return array<string, mixed>
-     */
+    /** Perform one API call and return the decoded body. */
     private function get(string $endpoint, array $query): array
     {
         $response = $this->client()->get(self::BASE.'/'.$endpoint, $query + ['key' => $this->key()]);
@@ -50,12 +45,7 @@ class YouTubeService
         return $response->json() ?? [];
     }
 
-    /**
-     * Walk every page of a paginated endpoint.
-     *
-     * @param  array<string, mixed>  $query
-     * @return array<int, array<string, mixed>>
-     */
+    /** Walk every page of a paginated endpoint. */
     private function getAllPages(string $endpoint, array $query): array
     {
         $items = [];
@@ -74,11 +64,7 @@ class YouTubeService
         return $items;
     }
 
-    /**
-     * Resolve a channel handle such as "@diaboloclassroom" to its ID.
-     *
-     * @return array{id: string, title: string}|null
-     */
+    /** Resolve a channel handle such as "@diaboloclassroom" to its ID. */
     public function resolveChannel(string $handle): ?array
     {
         $handle = ltrim(trim($handle), '@');
@@ -100,11 +86,7 @@ class YouTubeService
         ];
     }
 
-    /**
-     * Every public playlist belonging to a channel.
-     *
-     * @return array<int, array{id: string, title: string, count: int}>
-     */
+    /** Every public playlist belonging to a channel. */
     public function playlists(string $channelId): array
     {
         $items = $this->getAllPages('playlists', [
@@ -120,11 +102,7 @@ class YouTubeService
         ], $items);
     }
 
-    /**
-     * Every video in a playlist, in playlist order.
-     *
-     * @return array<int, array{video_id: string, title: string, description: string, published_at: string|null}>
-     */
+    /** Every video in a playlist, in playlist order. */
     public function playlistVideos(string $playlistId): array
     {
         $items = $this->getAllPages('playlistItems', [
@@ -154,12 +132,7 @@ class YouTubeService
         return $videos;
     }
 
-    /**
-     * Full details for a batch of video IDs.
-     *
-     * @param  array<int, string>  $videoIds
-     * @return array<string, array{title: string, duration: string, channel: string, channel_id: string, description: string, published_at: string|null}>
-     */
+    /** Full details for a batch of video IDs. */
     public function videoDetails(array $videoIds): array
     {
         $details = [];
@@ -187,22 +160,13 @@ class YouTubeService
         return $details;
     }
 
-    /**
-     * Details for a single video, or null if it does not exist.
-     *
-     * @return array{title: string, duration: string, channel: string, channel_id: string, description: string, published_at: string|null}|null
-     */
+    /** Details for a single video, or null if it does not exist. */
     public function video(string $videoId): ?array
     {
         return $this->videoDetails([$videoId])[$videoId] ?? null;
     }
 
-    /**
-     * Durations for a batch of video IDs, as "m:ss" strings.
-     *
-     * @param  array<int, string>  $videoIds
-     * @return array<string, string> video ID => duration
-     */
+    /** Durations for a batch of video IDs, as "m:ss" strings. */
     public function durations(array $videoIds): array
     {
         return array_map(

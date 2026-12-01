@@ -6,32 +6,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/**
- * A tutor's request to add, change or remove a tutorial .
- *
- * @property int         $id
- * @property string      $type
- * @property int|null    $tutorial_id
- * @property int         $requested_by
- * @property array|null  $payload
- * @property string|null $reason
- * @property string      $status
- * @property int|null    $reviewed_by
- * @property string|null $review_note
- */
+/** A tutor's request to add, change or remove a tutorial . */
 class TutorialChangeRequest extends Model
 {
-    /** @var list<string> */
     public const TYPES = ['create', 'update', 'delete'];
 
-    /** @var list<string> */
     public const STATUSES = ['pending', 'approved', 'rejected'];
 
-    /**
-     * Fields a tutor may propose.
-     *
-     * @var list<string>
-     */
+    /** Fields a tutor may propose. */
     public const EDITABLE_FIELDS = [
         'title',
         'description',
@@ -40,7 +22,6 @@ class TutorialChangeRequest extends Model
         'duration',
     ];
 
-    /** @var list<string> */
     protected $fillable = [
         'type',
         'tutorial_id',
@@ -53,7 +34,6 @@ class TutorialChangeRequest extends Model
         'review_note',
     ];
 
-    /** @return array<string, string> */
     protected function casts(): array
     {
         return [
@@ -128,11 +108,7 @@ class TutorialChangeRequest extends Model
         };
     }
 
-    /**
-     * Only the fields a tutor is allowed to propose.
-     *
-     * @return array<string, mixed>
-     */
+    /** Only the fields a tutor is allowed to propose. */
     public function applicablePayload(): array
     {
         return array_intersect_key(
@@ -141,11 +117,7 @@ class TutorialChangeRequest extends Model
         );
     }
 
-    /**
-     * Each changed field with its current and proposed value.
-     *
-     * @return array<int, array{field: string, from: mixed, to: mixed}>
-     */
+    /** Each changed field with its current and proposed value. */
     public function differences(): array
     {
         $tutorial = $this->tutorial;

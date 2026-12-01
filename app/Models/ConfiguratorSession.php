@@ -8,28 +8,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
-/**
- * One saved diabolo design (FR20 to FR22).
- *
- * @property int         $id
- * @property int         $user_id
- * @property string      $token
- * @property string      $name
- * @property string      $brand
- * @property string      $cup_hex
- * @property string      $axle_hex
- * @property string      $string_hex
- * @property string      $stick_hex
- * @property string|null $ai_wanted
- * @property string|null $ai_purpose
- * @property string|null $ai_reason
- */
+/** One saved diabolo design (FR20 to FR22). */
 class ConfiguratorSession extends Model
 {
     /** How long a share token is. */
     public const TOKEN_LENGTH = 22;
 
-    /** @var list<string> */
     protected $fillable = [
         'user_id',
         'token',
@@ -87,11 +71,7 @@ class ConfiguratorSession extends Model
 
     // The design
 
-    /**
-     * The design as the configurator reads it.
-     *
-     * @return array{brand:string, cup_hex:string, axle_hex:string, string_hex:string}
-     */
+    /** The design as the configurator reads it. */
     public function design(): array
     {
         return BrandCatalogue::read($this->only([
@@ -134,11 +114,7 @@ class ConfiguratorSession extends Model
         return BrandCatalogue::swatchName(BrandCatalogue::STRINGS, $this->string_hex);
     }
 
-    /**
-     * The three colours in display order, with their part labels.
-     *
-     * @return list<array{label:string, hex:string, name:?string}>
-     */
+    /** The three colours in display order, with their part labels. */
     public function swatches(): array
     {
         $design = $this->design();

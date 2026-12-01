@@ -143,3 +143,5 @@ class FirebaseAuthController extends Controller
             ->with('status', 'You have been signed out.');
     }
 }
+
+

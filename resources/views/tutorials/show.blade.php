@@ -64,7 +64,7 @@
   @endif
 </div>
 
-<div class="grid" style="grid-template-columns: minmax(0,2fr) minmax(0,1fr); align-items:start;">
+<div class="grid split-main">
 
   <div class="card" style="padding:22px;">
     <div class="video-frame">

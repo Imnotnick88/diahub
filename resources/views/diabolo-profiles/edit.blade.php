@@ -17,9 +17,7 @@
   <a href="{{ route('diabololist.show', $profile) }}" class="btn btn-ghost">Cancel</a>
 </div>
 
-{{--
-    Warn before editing: an approved profile leaves the directory until re-approved (FR30).
---}}
+{{-- Warn before editing. --}}
 @if ($profile->isApproved() && $needsReview)
   <div class="card mb-32" style="border-left:3px solid var(--success);">
     <span class="badge badge-live badge-dot">Currently listed</span>

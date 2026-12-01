@@ -7,27 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
 
-/**
- * One saved four-week Personal Practice Plan.
- *
- * @property int         $id
- * @property int         $user_id
- * @property string      $title
- * @property string      $level
- * @property string      $goal
- * @property int         $minutes_per_week
- * @property string|null $summary
- * @property list<array{week:int, focus:string, sessions:list<array{key:string, tutorial_id:int, title:string, minutes:int, task:string}>}> $weeks
- * @property list<string>|null $completed
- * @property string      $source
- * @property string|null $model
- */
+/** One saved four-week Personal Practice Plan. */
 class PracticePlan extends Model
 {
     /** Every plan runs for four weeks. */
     public const WEEKS = 4;
 
-    /** @var list<string> */
     protected $fillable = [
         'user_id',
         'title',
@@ -41,7 +26,6 @@ class PracticePlan extends Model
         'model',
     ];
 
-    /** @var array<string, string> */
     protected $casts = [
         'minutes_per_week' => 'integer',
         'weeks' => 'array',
@@ -74,11 +58,7 @@ class PracticePlan extends Model
 
     // Sessions and progress
 
-    /**
-     * Every session in the plan, in order.
-     *
-     * @return list<array{key:string, tutorial_id:int, title:string, minutes:int, task:string, week:int}>
-     */
+    /** Every session in the plan, in order. */
     public function sessions(): array
     {
         $all = [];
@@ -153,11 +133,7 @@ class PracticePlan extends Model
         return max(1, min(self::WEEKS, intdiv($days, 7) + 1));
     }
 
-    /**
-     * The sessions still to do in the current week, or in the first unfinished week.
-     *
-     * @return list<array{key:string, tutorial_id:int, title:string, minutes:int, task:string, week:int}>
-     */
+    /** The sessions still to do in the current week, or in the first unfinished week. */
     public function nextSessions(int $limit = 3): array
     {
         $open = array_values(array_filter(
@@ -173,11 +149,7 @@ class PracticePlan extends Model
         return array_slice($thisWeek !== [] ? $thisWeek : $open, 0, $limit);
     }
 
-    /**
-     * The tutorials the plan links to that are still in the library, by id.
-     *
-     * @return Collection<int, Tutorial>
-     */
+    /** The tutorials the plan links to that are still in the library, by id. */
     public function tutorials(): Collection
     {
         $ids = array_values(array_unique(array_column($this->sessions(), 'tutorial_id')));

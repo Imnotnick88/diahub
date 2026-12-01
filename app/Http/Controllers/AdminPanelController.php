@@ -7,6 +7,7 @@ use App\Models\Record;
 use App\Models\Tutorial;
 use App\Models\TutorApplication;
 use App\Models\TutorialChangeRequest;
+use App\Models\TutorProfile;
 use App\Models\User;
 use App\Support\TutorialEnricher;
 use Illuminate\Http\RedirectResponse;
@@ -231,7 +232,8 @@ class AdminPanelController extends Controller
     }
 
     /** Grant tutor access after reviewing the evidence. */
-    public function approveApplication(Request $request, TutorApplication $application): RedirectResponse
+    public function approveApplication(Request $request, TutorApplication 
+    $application): RedirectResponse
     {
         abort_unless($application->isPending(), 409, 'That application has already been reviewed.');
 
@@ -257,9 +259,8 @@ class AdminPanelController extends Controller
             ]);
         });
 
-        return redirect()
-            ->to($this->backTo('applications'))
-            ->with('status', ($application->applicant?->name ?? 'The applicant').' is now a tutor.');
+        return redirect()->to($this->backTo('applications'))
+        ->with('status', ($application->applicant?->name ?? 'The applicant').' is now a tutor.');
     }
 
     /** Decline an application, leaving the account as an ordinary user. */
@@ -354,6 +355,12 @@ class AdminPanelController extends Controller
 
         // The proposing tutor becomes the owner.
         $tutorial->submitted_by = $changeRequest->requested_by;
+
+        // Credit the tutor, so the tutorial is listed under Global contributions (FR07).
+        if (blank($tutorial->contributor_name)) {
+            $tutorial->contributor_name = TutorProfile::where('user_id', $changeRequest->requested_by)->value('display_name')
+                ?? User::whereKey($changeRequest->requested_by)->value('name');
+        }
 
         $this->enricher->enrich($tutorial);
 

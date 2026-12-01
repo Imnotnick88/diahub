@@ -8,19 +8,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
-/**
- * One thread of conversation with the AI Chatbot (FR16).
- *
- * @property int         $id
- * @property int         $user_id
- * @property string|null $title
- */
+/** One thread of conversation with the AI Chatbot (FR16). */
 class ChatConversation extends Model
 {
-    /** @var list<string> */
     protected $fillable = ['user_id', 'title', 'last_message_at'];
 
-    /** @return array<string, string> */
     protected function casts(): array
     {
         return ['last_message_at' => 'datetime'];
@@ -74,11 +66,7 @@ class ChatConversation extends Model
         return filled($this->title) ? $this->title : 'New conversation';
     }
 
-    /**
-     * The thread in the shape GeminiService wants.
-     *
-     * @return list<array{role:string, content:string}>
-     */
+    /** The thread in the shape GeminiService wants. */
     public function toHistory(): array
     {
         return $this->messages

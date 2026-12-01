@@ -31,14 +31,7 @@ class ColourAdviser
         return $this->gemini->isConfigured();
     }
 
-    /**
-     * Ask Gemini for a colourway (FR18). If Gemini is not set up, or does not answer
-     * in time, DiaHub's own colour rules suggest one instead, so the person is
-     * never left without a recommendation.
-     *
-     * @param  array{brand:string, cup_hex:string, axle_hex:string, string_hex:string}  $current
-     * @return array{cup_hex:string, axle_hex:string, string_hex:string, reason:string, model:string, latency_ms:int, source:string}
-     */
+    /** Ask Gemini for a colourway (FR18). */
     public function recommend(string $wanted, string $purpose, array $current): array
     {
         $brandKey = BrandCatalogue::brandKeyFor($current['brand'] ?? null);
@@ -53,11 +46,6 @@ class ColourAdviser
         }
     }
 
-    /**
-     * @param  array{brand:string, cup_hex:string, axle_hex:string, string_hex:string}  $current
-     * @return array{cup_hex:string, axle_hex:string, string_hex:string, reason:string, model:string, latency_ms:int}
-     * @throws GeminiException
-     */
     private function askGemini(string $wanted, string $purpose, array $current, string $brandKey): array
     {
         $answer = $this->gemini->complete(
@@ -177,14 +165,7 @@ class ColourAdviser
 
     // What comes back
 
-    /**
-     * Read the reply, keeping only what is usable.
-     *
-     * @param  array{text:string, latency_ms:int, model:string}  $answer
-     * @param  array{brand:string, cup_hex:string, axle_hex:string, string_hex:string}  $current
-     * @return array{cup_hex:string, axle_hex:string, string_hex:string, reason:string, model:string, latency_ms:int}
-     * @throws GeminiException
-     */
+    /** Read the reply, keeping only what is usable. */
     private function readAnswer(array $answer, array $current, string $brandKey = BrandCatalogue::DEFAULT_BRAND): array
     {
         $decoded = json_decode($answer['text'], true);
@@ -298,13 +279,7 @@ class ColourAdviser
         'photos' => ['#1AA7A1', '#EFE6D2', 'teal cups with a cream string, rich without the clipping that fluorescent tones cause on camera'],
     ];
 
-    /**
-     * Suggest a scheme from the words typed and the intended use, using the same
-     * brand rules as a Gemini answer.
-     *
-     * @param  array{brand:string, cup_hex:string, axle_hex:string, string_hex:string}  $current
-     * @return array{cup_hex:string, axle_hex:string, string_hex:string, reason:string, model:string, latency_ms:int, source:string}
-     */
+    /** Suggest colours without Gemini, using the same brand rules. */
     private function localSuggestion(string $wanted, string $purpose, array $current, string $brandKey, float $startedAt): array
     {
         $text = mb_strtolower($wanted);
@@ -392,11 +367,7 @@ class ColourAdviser
         return (0.299 * $r + 0.587 * $g + 0.114 * $b) / 255;
     }
 
-    /**
-     * Nearest colour in a list by RGB distance.
-     *
-     * @param  list<array{name:string, hex:string}>  $list
-     */
+    /** Nearest colour in a list by RGB distance. */
     private static function nearest(string $hex, array $list): string
     {
         // The same perceptual match the configurator uses.

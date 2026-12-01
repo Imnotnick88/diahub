@@ -184,6 +184,7 @@
       <a href="{{ route('tutorials.create') }}" class="btn btn-ghost btn-sm">Submit a tutorial</a>
     @endif
   </div>
+  <div class="table-scroll">
   <table class="mt-20" id="contributions-table">
     <thead>
       <tr><th>Tutorial</th><th>Contributor</th><th>Level</th><th>Duration</th><th>Views</th></tr>
@@ -205,6 +206,7 @@
       @endforelse
     </tbody>
   </table>
+  </div>
 
   @if ($contributions->count() > $contributionLimit)
     <div class="show-more-row">
@@ -221,8 +223,7 @@
   @endif
 </div>
 
-{{-- Every tutorial in one list, sorted and filtered in the browser.
-     Administrators also get Edit and Delete here (FR06, NFR05). --}}
+{{-- Every tutorial in one list, sorted and filtered in the browser. --}}
 @php
   $isAdmin = auth()->user()?->displaysAs('admin');
 

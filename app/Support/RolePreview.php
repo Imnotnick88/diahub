@@ -11,11 +11,7 @@ class RolePreview
     /** Where the chosen role is kept. */
     public const SESSION_KEY = 'diahub.role_preview';
 
-    /**
-     * The roles an administrator may preview.
-     *
-     * @var list<string>
-     */
+    /** The roles an administrator may preview. */
     public const PREVIEWABLE_ROLES = ['user', 'tutor'];
 
     /** Whether the preview control should be offered at all. */
@@ -66,9 +62,7 @@ class RolePreview
         return self::activeRole($user) ?? $user->role;
     }
 
-    /**
-     * The session store, or null where there is none, such as inside an artisan command.
-     */
+    /** The session store, or null where there is none, such as inside an artisan command. */
     private static function session(): ?Session
     {
         $request = request();

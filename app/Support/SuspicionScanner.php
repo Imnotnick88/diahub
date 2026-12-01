@@ -26,14 +26,9 @@ class SuspicionScanner
     /** Cancelled bookings from which each one counts. */
     public const CANCEL_LIMIT = 3;
 
-    /** @var array<int, list<array{count:int, text:string}>> */
     private array $found = [];
 
-    /**
-     * Every account to review, the one with the most suspicious things first.
-     *
-     * @return Collection<int, array{user:User, total:int, signals:list<array{count:int, text:string}>}>
-     */
+    /** Every account to review, the one with the most suspicious things first. */
     public function scan(): Collection
     {
         $this->found = [];

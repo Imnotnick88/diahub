@@ -7,44 +7,18 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-/**
- * A DiaHub account.
- *
- * @property int         $id
- * @property string|null $firebase_uid
- * @property string      $name
- * @property string      $email
- * @property string      $role
- * @property string|null $photo_url
- * @property bool        $notify_bell
- * @property bool        $notify_email
- * @property \Illuminate\Support\Carbon|null $suspended_at
- * @property string|null $suspension_reason
- * @property int|null    $suspended_by
- */
+/** A DiaHub account. */
 class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
-    /**
-     * Roles a visitor may choose for themselves when registering.
-     *
-     * @var list<string>
-     */
+    /** Roles a visitor may choose for themselves when registering. */
     public const SELECTABLE_ROLES = ['user', 'tutor'];
 
-    /**
-     * Every role recognised by the system.
-     *
-     * @var list<string>
-     */
+    /** Every role recognised by the system. */
     public const ROLES = ['user', 'tutor', 'admin'];
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
+    /** The attributes that are mass assignable. */
     protected $fillable = [
         'firebase_uid',
         'name',
@@ -55,22 +29,14 @@ class User extends Authenticatable
         'notify_email',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
+    /** The attributes that should be hidden for serialization. */
     protected $hidden = [
         'password',
         'remember_token',
         'firebase_uid',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    /** Get the attributes that should be cast. */
     protected function casts(): array
     {
         return [
@@ -85,11 +51,7 @@ class User extends Authenticatable
 
     // Role helpers
 
-    /**
-     * Readable names for the roles, used wherever one is shown.
-     *
-     * @var array<string, string>
-     */
+    /** Readable names for the roles, used wherever one is shown. */
     public const ROLE_LABELS = [
         'user' => 'Normal user',
         'tutor' => 'Tutor',

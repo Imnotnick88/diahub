@@ -20,7 +20,6 @@ class TutorProfileRequest extends FormRequest
         return true;
     }
 
-    /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
         return [
@@ -38,7 +37,6 @@ class TutorProfileRequest extends FormRequest
         ];
     }
 
-    /** @return array<string, string> */
     public function messages(): array
     {
         return [
@@ -54,7 +52,6 @@ class TutorProfileRequest extends FormRequest
         ];
     }
 
-    /** @return array<string, string> */
     public function attributes(): array
     {
         return FieldLabels::forAll(array_keys($this->rules()));
@@ -82,11 +79,7 @@ class TutorProfileRequest extends FormRequest
         });
     }
 
-    /**
-     * The profile as it should be stored.
-     *
-     * @return array<string, mixed>
-     */
+    /** The profile as it should be stored. */
     public function profile(): array
     {
         return $this->only(TutorProfile::EDITABLE_FIELDS);

@@ -5,7 +5,6 @@ namespace App\Support\Siteswap;
 /** A short list of patterns worth starting from. */
 class PatternLibrary
 {
-    /** @var list<array{pattern:string, name:string, note:string, level:string}> */
     public const PRESETS = [
         [
             'pattern' => '2',
@@ -45,11 +44,7 @@ class PatternLibrary
         ],
     ];
 
-    /**
-     * The presets with their parsed figures.
-     *
-     * @return list<array{pattern:string, name:string, note:string, level:string, diabolos:int, period:int}>
-     */
+    /** The presets with their parsed figures. */
     public static function all(): array
     {
         $presets = [];

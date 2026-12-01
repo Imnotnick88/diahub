@@ -101,11 +101,7 @@ class ConfiguratorController extends Controller
 
     // Shared
 
-    /**
-     * What makes a design valid, wherever it arrives from.
-     *
-     * @return array<string, array<int, mixed>>
-     */
+    /** What makes a design valid, wherever it arrives from. */
     private function designRules(): array
     {
         $colour = ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'];
@@ -124,7 +120,6 @@ class ConfiguratorController extends Controller
         ];
     }
 
-    /** @return array<string, string> */
     private function designMessages(): array
     {
         return [
@@ -141,11 +136,7 @@ class ConfiguratorController extends Controller
         ];
     }
 
-    /**
-     * A model must belong to the chosen brand.
-     *
-     * @param  array<string, mixed>  $validated
-     */
+    /** A model must belong to the chosen brand. */
     private function settleModel(array $validated): array
     {
         $validated['model'] = BrandCatalogue::modelKeyFor(
@@ -157,11 +148,7 @@ class ConfiguratorController extends Controller
         return BrandCatalogue::settleParts($validated);
     }
 
-    /**
-     * The configurator page, however it was reached.
-     *
-     * @param  array{brand:string, cup_hex:string, axle_hex:string, string_hex:string}  $design
-     */
+    /** The configurator page, however it was reached. */
     private function page(Request $request, array $design, ?ConfiguratorSession $saved = null): View
     {
         return view('configurator.index', [
@@ -186,11 +173,7 @@ class ConfiguratorController extends Controller
         ]);
     }
 
-    /**
-     * Where the browser fetches Three.js and its OrbitControls add-on.
-     *
-     * @return array<string, string>
-     */
+    /** Where the browser fetches Three.js and its OrbitControls add-on. */
     public static function importsFor(?string $version): array
     {
         $base = 'https://unpkg.com/three@'.trim((string) $version);
@@ -201,11 +184,7 @@ class ConfiguratorController extends Controller
         ];
     }
 
-    /**
-     * The signed-in person's own saved designs.
-     *
-     * @return Collection<int, ConfiguratorSession>
-     */
+    /** The signed-in person's own saved designs. */
     private function minesFor(Request $request): Collection
     {
         if ($request->user() === null) {

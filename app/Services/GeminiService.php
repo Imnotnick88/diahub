@@ -21,13 +21,7 @@ class GeminiService
         return (string) config('gemini.model');
     }
 
-    /**
-     * Ask a question, with the earlier turns of the conversation for context.
-     *
-     * @param  list<array{role:string, content:string}>  $history
-     * @return array{text:string, latency_ms:int, model:string}
-     * @throws GeminiException
-     */
+    /** Ask a question, with the earlier turns of the conversation for context. */
     public function ask(string $question, array $history = []): array
     {
         return $this->run([
@@ -40,13 +34,7 @@ class GeminiService
         ]);
     }
 
-    /**
-     * One instruction, one prompt, no conversation (FR18).
-     *
-     * @param  array<string, mixed>  $generation
-     * @return array{text:string, latency_ms:int, model:string}
-     * @throws GeminiException
-     */
+    /** One instruction, one prompt, no conversation (FR18). */
     public function complete(string $prompt, string $instruction, array $generation = [], ?int $budgetSeconds = null): array
     {
         return $this->run([
@@ -63,13 +51,7 @@ class GeminiService
         ], $budgetSeconds);
     }
 
-    /**
-     * Send one prepared payload, retrying and falling back as configured.
-     *
-     * @param  array<string, mixed>  $payload
-     * @return array{text:string, latency_ms:int, model:string}
-     * @throws GeminiException
-     */
+    /** Send one prepared payload, retrying and falling back as configured. */
     private function run(array $payload, ?int $budgetSeconds = null): array
     {
         if (! $this->isConfigured()) {
@@ -167,11 +149,7 @@ class GeminiService
         $this->throwForFailedResponse($status, $body);
     }
 
-    /**
-     * The models to try, in order.
-     *
-     * @return list<string>
-     */
+    /** The models to try, in order. */
     public function models(): array
     {
         $fallbacks = array_filter(array_map(
@@ -182,13 +160,7 @@ class GeminiService
         return array_values(array_unique([$this->model(), ...$fallbacks]));
     }
 
-    /**
-     * One request to one model.
-     *
-     * @param  array<string, mixed>  $payload
-     * @return Response|null  null when the model was reached but too slow to answer
-     * @throws GeminiException  when the service cannot be reached at all.
-     */
+    /** One request to one model. */
     private function send(string $model, array $payload, ?int $timeout = null): ?Response
     {
         $url = rtrim((string) config('gemini.endpoint'), '/')
@@ -246,13 +218,7 @@ class GeminiService
 
     // Building the request
 
-    /**
-     * The conversation as Gemini expects it: oldest first, alternating, with the new
-     * question last.
-     *
-     * @param  list<array{role:string, content:string}>  $history
-     * @return list<array{role:string, parts:list<array{text:string}>}>
-     */
+    /** The conversation as Gemini expects it. */
     private function buildContents(string $question, array $history): array
     {
         $limit = max(0, (int) config('gemini.history_limit'));
@@ -284,12 +250,7 @@ class GeminiService
 
     // Reading the reply
 
-    /**
-     * Pull the answer out of the response, or explain why there is none.
-     *
-     * @param  array<string, mixed>|null  $body
-     * @throws GeminiException
-     */
+    /** Pull the answer out of the response, or explain why there is none. */
     private function extractText(?array $body): string
     {
         // A prompt refused outright carries no candidates at all.
@@ -329,12 +290,7 @@ class GeminiService
         );
     }
 
-    /**
-     * Turn an HTTP failure into something the user can act on.
-     *
-     * @param  array<string, mixed>|null  $body
-     * @throws GeminiException
-     */
+    /** Turn an HTTP failure into something the user can act on. */
     private function throwForFailedResponse(int $status, ?array $body): void
     {
         $detail = (string) (data_get($body, 'error.message') ?? 'no detail given');

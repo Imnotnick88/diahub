@@ -5,24 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/**
- * A student's rating of a finished lesson.
- *
- * @property int         $id
- * @property int         $booking_id
- * @property int         $tutor_id
- * @property int         $student_id
- * @property int         $rating
- * @property string|null $comment
- * @property bool        $is_anonymous
- */
+/** A student's rating of a finished lesson. */
 class TutorReview extends Model
 {
     public const MIN_RATING = 1;
 
     public const MAX_RATING = 5;
 
-    /** @var list<string> */
     protected $fillable = [
         'booking_id',
         'tutor_id',
@@ -32,7 +21,6 @@ class TutorReview extends Model
         'is_anonymous',
     ];
 
-    /** @return array<string, string> */
     protected function casts(): array
     {
         return [

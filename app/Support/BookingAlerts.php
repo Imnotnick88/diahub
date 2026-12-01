@@ -8,11 +8,7 @@ use App\Models\User;
 /** The booking bell in the top bar (FR13). */
 class BookingAlerts
 {
-    /**
-     * Counts already worked out during this request, keyed by account.
-     *
-     * @var array<int, array{tutor:int, student:int, cancelled:int}>
-     */
+    /** Counts already worked out during this request, keyed by account. */
     private static array $memo = [];
 
     /** How many requests are waiting for this tutor to answer. */
@@ -67,7 +63,6 @@ class BookingAlerts
         unset(self::$memo[$user->id]);
     }
 
-    /** @return array{tutor:int, student:int, cancelled:int} */
     private static function countsFor(?User $user): array
     {
         if ($user === null) {

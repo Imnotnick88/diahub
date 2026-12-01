@@ -138,11 +138,7 @@ class BookingController extends Controller
             ->with('status', $message);
     }
 
-    /**
-     * Book one slot, or say why it cannot be booked.
-     *
-     * @return Booking|string  the new booking, or the reason it was not made
-     */
+    /** Book one slot, or say why it cannot be booked. */
     private function bookOne(Availability $slot, User $user, string $mode, ?string $message, int $party): Booking|string
     {
         $profile = $slot->tutorProfile;
@@ -308,13 +304,7 @@ class BookingController extends Controller
         BookingAlerts::forget($user);
     }
 
-    /**
-     * The next few confirmed sessions, from either side, soonest first.
-     *
-     * @param  Collection<int, Booking>  $mine
-     * @param  Collection<int, Booking>  $incoming
-     * @return Collection<int, Booking>
-     */
+    /** The next few confirmed sessions, from either side, soonest first. */
     private function upcomingFor(Collection $mine, Collection $incoming): Collection
     {
         return $mine->concat($incoming)

@@ -7,9 +7,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Sample activity for Accounts to review (php artisan db:seed --class=DemoActivitySeeder).
- */
+/** Sample activity for the Accounts to review list. */
 class DemoActivitySeeder extends Seeder
 {
     private const VIDEO = 'https://youtu.be/demo0000001';

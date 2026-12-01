@@ -14,11 +14,7 @@ class DemoUserSeeder extends Seeder
         'meiling.teo' => 'Logged leaderboard records with videos that showed someone else.',
     ];
 
-    /**
-     * name, email (before the @), role, days since joining, suspended
-     *
-     * @var list<array{0:string, 1:string, 2:string, 3:int, 4:bool}>
-     */
+    /** Name, email (before the @), role, days since joining, suspended */
     private const ACCOUNTS = [
         ['Aina Rahman', 'aina.rahman', 'tutor', 92, false],
         ['Daniel Lim', 'daniel.lim', 'tutor', 85, false],

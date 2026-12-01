@@ -6,27 +6,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/**
- * An application to become a tutor.
- *
- * @property int         $id
- * @property int         $user_id
- * @property string      $status
- * @property string      $evidence_path
- * @property string      $evidence_name
- * @property string      $evidence_mime
- * @property int         $evidence_size
- * @property string|null $organisation
- * @property string      $statement
- * @property int|null    $reviewed_by
- * @property string|null $review_note
- */
+/** An application to become a tutor. */
 class TutorApplication extends Model
 {
-    /** @var list<string> */
     public const STATUSES = ['pending', 'approved', 'rejected'];
 
-    /** @var list<string> */
     protected $fillable = [
         'user_id',
         'status',
@@ -41,14 +25,9 @@ class TutorApplication extends Model
         'review_note',
     ];
 
-    /**
-     * Hide the internal storage path.
-     *
-     * @var list<string>
-     */
+    /** Hide the internal storage path. */
     protected $hidden = ['evidence_path'];
 
-    /** @return array<string, string> */
     protected function casts(): array
     {
         return [

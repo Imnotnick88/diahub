@@ -417,8 +417,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-// Runs once both imports have loaded, so the fallback can tell a load failure from a code
-// error.
+// Runs once both imports have loaded.
 window.__diahubModuleStarted = true;
 
 const BRANDS = @json($brands);
@@ -1498,11 +1497,7 @@ const STRING_STEPS = 56;
 /** How deeply the curve hangs, as the argument to cosh at its ends. */
 const STRING_HANG = 1.45;
 
-/**
- * The string, tied to both stick tips and left to hang.
- *
- * @return {Array} the points the tube is swept along
- */
+/** The string, tied to both stick tips and left to hang. */
 function stringPoints() {
   const edge = Math.cosh(STRING_HANG);
   const points = [];

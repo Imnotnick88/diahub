@@ -18,7 +18,6 @@ class RecordRequest extends FormRequest
         return true;
     }
 
-    /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
         return [
@@ -45,7 +44,6 @@ class RecordRequest extends FormRequest
     private const YOUTUBE_PATTERN =
         '%^https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/|v/)|youtu\.be/)[A-Za-z0-9_-]{11}%i';
 
-    /** @return array<string, string> */
     public function messages(): array
     {
         return [
@@ -64,7 +62,6 @@ class RecordRequest extends FormRequest
         ];
     }
 
-    /** @return array<string, string> */
     public function attributes(): array
     {
         return FieldLabels::forAll(array_keys($this->rules()));
@@ -80,11 +77,7 @@ class RecordRequest extends FormRequest
         }
     }
 
-    /**
-     * The record as stored, with its grouping key and video ID.
-     *
-     * @return array<string, mixed>
-     */
+    /** The record as stored, with its grouping key and video ID. */
     public function record(): array
     {
         $fields = $this->only(Record::EDITABLE_FIELDS);

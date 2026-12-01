@@ -17,11 +17,7 @@ use Illuminate\View\View;
 /** The two front doors of DiaHub. */
 class HomeController extends Controller
 {
-    /**
-     * Module registry shared by the landing page and the dashboard roadmap.
-     *
-     * @var list<array{index:string, group:string, name:string, blurb:string, icon:string, route:?string, admin:bool}>
-     */
+    /** Module registry shared by the landing page and the dashboard roadmap. */
     public const MODULES = [
         [
             'index' => '01',
@@ -175,11 +171,7 @@ class HomeController extends Controller
         ]);
     }
 
-    /**
-     * Best approved record per trick, with leaderboard rank.
-     *
-     * @return \Illuminate\Support\Collection<int, array{trick:string, catches:int, rank:int, of:int}>
-     */
+    /** Best approved record per trick, with leaderboard rank. */
     private function recordsWithRankFor(User $user): \Illuminate\Support\Collection
     {
         $keys = Record::query()
@@ -239,11 +231,7 @@ class HomeController extends Controller
         };
     }
 
-    /**
-     * Tutorial count per skill level, including zeros.
-     *
-     * @return array<string, int>
-     */
+    /** Tutorial count per skill level, including zeros. */
     private function levelCounts(): array
     {
         $counts = Tutorial::query()
@@ -261,11 +249,7 @@ class HomeController extends Controller
         return $result;
     }
 
-    /**
-     * The four headline figures for this account.
-     *
-     * @return list<array{label:string, value:int|string, caption:string, href:?string}>
-     */
+    /** The four headline figures for this account. */
     private function statisticsFor(User $user, string $viewRole): array
     {
         $tutorialCount = Tutorial::count();
@@ -371,11 +355,7 @@ class HomeController extends Controller
         ];
     }
 
-    /**
-     * Items waiting for an admin, oldest first.
-     *
-     * @return array{applications:\Illuminate\Support\Collection, requests:\Illuminate\Support\Collection}
-     */
+    /** Items waiting for an admin, oldest first. */
     private function adminQueue(): array
     {
         return [

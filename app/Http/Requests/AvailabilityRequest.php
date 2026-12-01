@@ -24,7 +24,6 @@ class AvailabilityRequest extends FormRequest
         return true;
     }
 
-    /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
         return [
@@ -43,7 +42,6 @@ class AvailabilityRequest extends FormRequest
         ];
     }
 
-    /** @return array<string, string> */
     public function messages(): array
     {
         return [
@@ -64,7 +62,6 @@ class AvailabilityRequest extends FormRequest
         ];
     }
 
-    /** @return array<string, string> */
     public function attributes(): array
     {
         return FieldLabels::forAll(array_keys($this->rules()));
@@ -149,11 +146,7 @@ class AvailabilityRequest extends FormRequest
         }
     }
 
-    /**
-     * The slot as it should be stored.
-     *
-     * @return array<string, mixed>
-     */
+    /** The slot as it should be stored. */
     public function slot(): array
     {
         return [

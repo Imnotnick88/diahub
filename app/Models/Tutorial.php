@@ -7,33 +7,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/**
- * Tutorial entry for the Tutorial Hub module (FR06/FR07).
- *
- * @property int         $id
- * @property string      $title
- * @property string|null $description
- * @property string      $skill_level
- * @property string|null $video_url
- * @property string|null $duration
- * @property string|null $contributor_name
- * @property string|null $contributor_country
- * @property int         $views
- */
+/** Tutorial entry for the Tutorial Hub module (FR06/FR07). */
 class Tutorial extends Model
 {
-    /**
-     * Skill levels accepted throughout the module.
-     *
-     * @var list<string>
-     */
+    /** Skill levels accepted throughout the module. */
     public const SKILL_LEVELS = ['beginner', 'intermediate', 'advanced'];
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
+    /** The attributes that are mass assignable. */
     protected $fillable = [
         'title',
         'description',
@@ -52,11 +32,7 @@ class Tutorial extends Model
         'submitted_by',
     ];
 
-    /**
-     * The attributes that should be cast to native types.
-     *
-     * @var array<string, string>
-     */
+    /** The attributes that should be cast to native types. */
     protected $casts = [
         'views' => 'integer',
         'published_at' => 'datetime',

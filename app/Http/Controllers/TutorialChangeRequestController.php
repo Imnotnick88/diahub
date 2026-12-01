@@ -136,11 +136,7 @@ class TutorialChangeRequestController extends Controller
         );
     }
 
-    /**
-     * Keep only the fields a tutor is allowed to propose.
-     *
-     * @return array<string, mixed>
-     */
+    /** Keep only the fields a tutor is allowed to propose. */
     private function payloadFrom(TutorialRequest $request): array
     {
         $payload = array_intersect_key(

@@ -201,11 +201,7 @@ class DiaboloProfileController extends Controller
         $profile->review_note = null;
     }
 
-    /**
-     * Locations offered in the filter, taken from published profiles.
-     *
-     * @return list<string>
-     */
+    /** Locations offered in the filter, taken from published profiles. */
     private function availableLocations(): array
     {
         return DiaboloProfile::query()

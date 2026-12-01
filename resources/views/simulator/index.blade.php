@@ -405,14 +405,10 @@
   var pattern = JSON.parse(source.textContent);
   var ctx = canvas.getContext('2d');
 
-  // The model: each diabolo goes from the left tip, over the top to the right tip, then
-  // down and back up the string's V to the left tip.
+  // Each diabolo goes left tip, over the top, right tip, then back along the string.
 
 
-  // Mode settings:
-  //  - contact: beats a diabolo rides the string, the same for every throw
-  //  - drop: how far the V hangs below the tips, as a fraction of their spacing
-  //  - rise: throw height; high mode's is a multiple of low mode's
+  // Mode settings
   var LOW_RISE = 0.32;
   // High mode throws twice as high as low mode.
   var HIGH_MULTIPLE = 2;
@@ -597,19 +593,11 @@
     return lanes.table[index];
   }
 
-  /**
-   * A point on the way back along the string, from the right tip to the left.
-   *
-   * @param  v  0 at the right tip, 1 back at the left tip
-   */
+  /** A point on the way back along the string, from the right tip to the left. */
   /** How many points the arc-length table is built from. */
   var STRING_STEPS = 96;
 
-  /**
-   * Cumulative distance along the string, sampled evenly in w.
-   *
-   * @return  list of STRING_STEPS + 1 distances, starting at 0
-   */
+  /** Cumulative distance along the string, sampled evenly in w. */
   function measureString() {
     var table = [0];
     var last = pointOnString(0);
@@ -623,11 +611,7 @@
     return table;
   }
 
-  /**
-   * The w that lies a given fraction of the way ALONG the string.
-   *
-   * @param  part  0 at the right tip, 1 at the left tip
-   */
+  /** The w that lies a given fraction of the way ALONG the string. */
   function evenlyAlong(part) {
     var table = geo.alongString;
     var want = Math.max(0, Math.min(1, part)) * table[table.length - 1];
@@ -641,11 +625,7 @@
     return (i - 1 + into) / STRING_STEPS;
   }
 
-  /**
-   * A point along the string itself.
-   *
-   * @param  w  0 at the right tip, 0.5 at the bottom, 1 at the left tip
-   */
+  /** A point along the string itself. */
   function pointOnString(w) {
     var across = Math.max(0, Math.min(1, w));
     var sag = 1 - Math.pow(Math.abs(2 * across - 1), STRING_SHAPE);
@@ -656,11 +636,7 @@
     };
   }
 
-  /**
-   * Stop diabolos riding the string from passing through one another.
-   *
-   * @param  riders  {w} in no particular order, rewritten in place
-   */
+  /** Stop diabolos riding the string from passing through one another. */
   function queueOnString(riders, fliers) {
     if (riders.length === 0) { return; }
 
@@ -709,11 +685,7 @@
     }
   }
 
-  /**
-   * Shift one rider clear of something in the air above it.
-   *
-   * @return  whether it had to move at all
-   */
+  /** Shift one rider clear of something in the air above it. */
   function giveWay(rider, flier, clearance, scale) {
     var missing = clearance - gapFrom(flier, rider.w);
 
@@ -728,11 +700,7 @@
     return true;
   }
 
-  /**
-   * Where a diabolo that is this far along the string sits.
-   *
-   * @param  along  0 at the right tip, 1 at the left tip, by distance
-   */
+  /** Where a diabolo that is this far along the string sits. */
   function placeAt(along) {
     return pointOnString(evenlyAlong(along));
   }
@@ -747,11 +715,7 @@
     return side > 0 ? geo.rightTip : geo.leftTip;
   }
 
-  /**
-   * Put the stick tips where they are on this beat.
-   *
-   * @param  when  the beat being drawn
-   */
+  /** Put the stick tips where they are on this beat. */
   function settleTips(when) {
     var lift = Math.sin(Math.PI * 2 * when) * geo.separation * PUMP;
 
@@ -859,11 +823,7 @@
   }
 
   /** The string: a V between the two stick tips. */
-  /**
-   * The string, bent around whatever is sitting in it.
-   *
-   * @param  live  everything on screen this frame
-   */
+  /** The string, bent around whatever is sitting in it. */
   function drawString(live) {
     var resting = live.filter(function (d) { return ! d.flying; })
                       .sort(function (a, b) { return b.w - a.w; });
@@ -1007,11 +967,7 @@
     window.history.replaceState(null, '', address.toString());
   }
 
-  /**
-   * Set the colour of the diabolo shells.
-   *
-   * @param  value  '#rrggbb', with or without the hash
-   */
+  /** Set the colour of the diabolo shells. */
   function setColour(value) {
     var digits = String(value || '').replace('#', '');
     var chosen = /^[0-9a-fA-F]{6}$/.test(digits) ? '#' + digits : DEFAULT_COLOUR;
@@ -1270,8 +1226,7 @@
   var MAX_SHOWN = @json(\App\Services\PatternCoach::MAX_SHOWN);
   var busy = false;
 
-  // The question being answered, one page per answer (3 patterns each), the page
-  // on show, and whether the coach has run out of new patterns.
+  // Coach state: question, pages of answers, current page, and whether patterns ran out.
   var state = null;
 
   function setBusy(on, which) {
